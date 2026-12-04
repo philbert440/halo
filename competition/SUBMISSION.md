@@ -5,17 +5,18 @@ update this file in the same commit as the manifest, and state no number here th
 
 ## Track
 
-- Track: <!-- for example opt-gemma or ft-gpt-oss -->
-- Model: <!-- its Hub ID, for example openai/gpt-oss-20b: the same value as extra.model in submission.yaml -->
-- Category (optimization tracks): <!-- data-processing | tokenization | sft-step-time | async-rl | weight-sync | other -->
-- Reference row (optimization tracks): <!-- the row ID, the same value as extra.reference_row in submission.yaml -->
-- Best-use tracks: <!-- modal, baseten, nebius, openrouter, firecrawl, lovable, white-circle, or none -->
-- Team lead: <!-- @github-handle -->
-- Branch of the public fork that holds the final code: <!-- for example work -->
+- Track: ft-hf
+- Model: Qwen/Qwen3.5-9B
+- Category (optimization tracks): none
+- Reference row (optimization tracks): none
+- Best-use tracks: white-circle, modal, nebius, firecrawl, openrouter, lovable
+- Team lead: @philbert440
+- Branch of the public fork that holds the final code: track/ft-hf
 
 ## What changed and why
 
 <!-- Three to six sentences: what you changed, where in Halo, and why it is better. -->
+Post-trains `Qwen/Qwen3.5-9B` with Halo 1.3.0 on 100% clean-room synthetic multi-session agent workspaces to unify `[S#:T#]`-cited session summarization, section-preserving incremental wiki patching, calibrated 264-slot JEV categorization/triage, and temporal entity-state writing with synthetic secret redaction and prompt-injection resistance.
 
 ## Result
 
@@ -33,6 +34,7 @@ count, model, sequence length, batch size, seed, repeats. Then one line per meas
 ## What it builds on
 
 <!-- Anyone else's published work you reused, with links, or "nothing". The same entries as builds_on. -->
+- https://huggingface.co/autotrust/JEV-35B (Apache-2.0 `jev27-bare-v1` protocol, `decision_head.json`/`calibration.json` schemas, and `serve_decide.py` architecture)
 
 ## Limits
 
