@@ -1,0 +1,40 @@
+{
+  "system1": {
+    "total_input": 21469,
+    "kept": 21469,
+    "removed_total": 0,
+    "removed_exact": 0,
+    "removed_lsh": 0,
+    "lsh_threshold": 0.35,
+    "holdout_counts": {
+      "TIGER-Lab/MMLU-Pro:test": 24062,
+      "openai/gsm8k:test": 1319,
+      "google/IFEval:train": 541,
+      "PolyAI/banking77:test": 3080,
+      "clinc/clinc_oos:test": 5433,
+      "deepset/prompt-injections:test": 116,
+      "track2_cal_workspaces": 200,
+      "track2_locked_eval_workspaces": 300
+    },
+    "per_source_removed": {}
+  },
+  "anchors": {
+    "total_input": 3000,
+    "kept": 3000,
+    "removed_total": 0,
+    "removed_exact": 0,
+    "removed_lsh": 0,
+    "lsh_threshold": 0.35,
+    "holdout_counts": {
+      "TIGER-Lab/MMLU-Pro:test": 24062,
+      "openai/gsm8k:test": 1319,
+      "google/IFEval:train": 541,
+      "PolyAI/banking77:test": 3080,
+      "clinc/clinc_oos:test": 5433,
+      "deepset/prompt-injections:test": 116,
+      "track2_cal_workspaces": 200,
+      "track2_locked_eval_workspaces": 300
+    },
+    "per_source_removed": {}
+  }
+}

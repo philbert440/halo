@@ -1,0 +1,32 @@
+{
+  "verbalizer_sha256": "2a5d8ab7fa5c4395c1c40b8d46dc5edd698322e3205b8eadc9631cef42e29b07",
+  "compatible_models": [
+    "Qwen/Qwen4-35B-A3B",
+    "Qwen/Qwen3.6-35B-A3B",
+    "Qwen/Qwen3.5-9B"
+  ],
+  "train_s1_count": 21469,
+  "train_anchors_count": 3000,
+  "cal_count": 5000,
+  "canary_count": 200,
+  "eval_locked_workspaces": 300,
+  "min_slot_count_0_263": 55,
+  "max_slot_count_0_263": 2629,
+  "s1_kind_counts": {
+    "noul": 4000,
+    "score": 2998,
+    "choice": 14471
+  },
+  "anchor_mode_counts": {
+    "summarize": 750,
+    "wiki_update": 750,
+    "categorize": 750,
+    "entity_state": 750
+  },
+  "nebius_enriched_workspaces": {
+    "train": 300,
+    "cal": 60,
+    "locked_eval": 80
+  },
+  "out_dir": "/home/phil/halo-competition/local_data/track2_raw_s1a"
+}
