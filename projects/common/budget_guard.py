@@ -1,0 +1,407 @@
+"""Hard financial guardrails preventing any real-money spend outside free contest credits."""
+
+from __future__ import annotations
+
+import argparse
+import contextlib
+import fcntl
+import json
+import os
+import re
+import shutil
+import subprocess
+import tempfile
+import time
+from pathlib import Path
+from typing import Any, Iterator
+
+import requests
+
+CONTEST_ENV_PATH = Path("/home/phil/.config/whitecircle-halo/contest.env")
+LEDGER_PATH = Path("/home/phil/halo-competition/spend_ledger.json")
+LEDGER_LOCK_PATH = Path("/home/phil/halo-competition/spend_ledger.json.lock")
+
+BLOCKED_PROVIDERS = frozenset({"baseten", "mistral", "meta", "openai", "brev"})
+
+HF_GPU_RATES_USD_PER_HR: dict[str, float] = {
+    "h200": 5.00,
+    "rtx-pro-6000": 2.75,
+    "a100-large": 2.50,
+    "h100": 4.50,
+    "a10g-large": 1.50,
+    "l40s": 1.80,
+    "t4-small": 0.60,
+}
+
+# Verified pricing per 1M tokens: (input_usd, output_usd).
+NEBIUS_PRICING_PER_1M: dict[str, tuple[float, float]] = {
+    "deepseek-ai/DeepSeek-V4.1-Flash-1017": (0.60, 2.40),
+    "zai-org/GLM-5.3-Flash": (0.60, 2.40),
+}
+NEBIUS_FALLBACK_PER_1M = (1.00, 3.00)
+
+
+def load_contest_env(env_path: Path = CONTEST_ENV_PATH) -> dict[str, str]:
+    """Parse KEY=VALUE pairs from contest.env without ever logging values."""
+    parsed: dict[str, str] = {}
+    if not env_path.exists():
+        return parsed
+    for raw_line in env_path.read_text(encoding="utf-8").splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#"):
+            continue
+        if line.startswith("export "):
+            line = line[len("export ") :].strip()
+        if "=" not in line:
+            continue
+        k, v = line.split("=", 1)
+        k = k.strip()
+        v = v.strip().strip('"').strip("'")
+        parsed[k] = v
+    return parsed
+
+
+def _get_secret(key: str) -> str:
+    val = os.environ.get(key)
+    if val:
+        return val
+    env_map = load_contest_env()
+    val = env_map.get(key, "")
+    if not val:
+        raise RuntimeError(f"Missing required credential key name: {key}")
+    return val
+
+
+def _find_bin(name: str) -> str:
+    found = shutil.which(name)
+    if found:
+        return found
+    local_candidate = Path.home() / ".local" / "bin" / name
+    if local_candidate.exists():
+        return str(local_candidate)
+    raise RuntimeError(f"Required CLI binary not found on PATH or ~/.local/bin: {name}")
+
+
+@contextlib.contextmanager
+def _locked_ledger() -> Iterator[dict[str, Any]]:
+    LEDGER_PATH.parent.mkdir(parents=True, exist_ok=True)
+    with open(LEDGER_LOCK_PATH, "w", encoding="utf-8") as lock_f:
+        fcntl.flock(lock_f.fileno(), fcntl.LOCK_EX)
+        try:
+            if LEDGER_PATH.exists():
+                data = json.loads(LEDGER_PATH.read_text(encoding="utf-8"))
+            else:
+                data = {"updated_at": None, "providers": {}}
+            if "providers" not in data or not isinstance(data["providers"], dict):
+                data["providers"] = {}
+            yield data
+            data["updated_at"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+            fd, tmp_name = tempfile.mkstemp(dir=str(LEDGER_PATH.parent), prefix=".spend_ledger_", suffix=".tmp")
+            try:
+                with os.fdopen(fd, "w", encoding="utf-8") as out_f:
+                    json.dump(data, out_f, indent=2, sort_keys=True)
+                os.replace(tmp_name, LEDGER_PATH)
+            except Exception:
+                with contextlib.suppress(OSError):
+                    os.unlink(tmp_name)
+                raise
+        finally:
+            fcntl.flock(lock_f.fileno(), fcntl.LOCK_UN)
+
+
+def assert_provider_allowed(provider: str) -> None:
+    """Fail immediately if a blocked card-backed / pending-grant provider is requested."""
+    norm = provider.strip().lower()
+    if norm in BLOCKED_PROVIDERS:
+        raise RuntimeError(
+            f"BLOCKED_PROVIDER: '{provider}' is locked at $0.00 spend until free contest grants post."
+        )
+
+
+def check_hf_jobs_budget(cap_usd: float = 115.0, extra_est_usd: float = 0.0) -> dict[str, Any]:
+    """Sum HF Jobs runtime charges from `hf jobs ps -a --format json` and enforce cap."""
+    hf_bin = _find_bin("hf")
+    proc = subprocess.run(
+        [hf_bin, "jobs", "ps", "-a", "--format", "json"],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        check=True,
+        timeout=30,
+    )
+    jobs = json.loads(proc.stdout)
+    spent_usd = 0.0
+    job_count = 0
+    running_count = 0
+    by_flavor: dict[str, dict[str, Any]] = {}
+    for job in jobs:
+        job_count += 1
+        flavor = str(job.get("flavor") or "unknown")
+        status_stage = str(((job.get("status") or {}).get("stage")) if isinstance(job.get("status"), dict) else job.get("status") or "")
+        if status_stage.upper() == "RUNNING":
+            running_count += 1
+        running_secs = float(((job.get("durations") or {}).get("running_secs")) or 0.0)
+        rate = HF_GPU_RATES_USD_PER_HR.get(flavor, 5.00)
+        cost = (running_secs / 3600.0) * rate
+        spent_usd += cost
+        slot = by_flavor.setdefault(flavor, {"jobs": 0, "running_secs": 0.0, "est_usd": 0.0})
+        slot["jobs"] += 1
+        slot["running_secs"] += running_secs
+        slot["est_usd"] = round(slot["est_usd"] + cost, 4)
+
+    summary = {
+        "spent_usd": round(spent_usd, 4),
+        "extra_est_usd": round(extra_est_usd, 4),
+        "projected_usd": round(spent_usd + extra_est_usd, 4),
+        "cap_usd": cap_usd,
+        "job_count": job_count,
+        "running_count": running_count,
+        "by_flavor": by_flavor,
+    }
+    with _locked_ledger() as ledger:
+        ledger["providers"]["huggingface"] = summary
+
+    if spent_usd + extra_est_usd > cap_usd:
+        raise RuntimeError(
+            f"HF_BUDGET_EXCEEDED: spent=${spent_usd:.2f} + extra=${extra_est_usd:.2f} > cap=${cap_usd:.2f}"
+        )
+    return summary
+
+
+def check_modal_budget(
+    cap_usd: float = 145.0,
+    extra_est_usd: float = 0.0,
+    require_zero_billed: bool = True,
+) -> dict[str, Any]:
+    """Query `modal billing summary --for 'this month'` and enforce credit cap + $0.00 billed cost."""
+    modal_bin = _find_bin("modal")
+    proc = subprocess.run(
+        [modal_bin, "billing", "summary", "--for", "this month"],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        check=True,
+        timeout=30,
+    )
+    out = proc.stdout
+    metered_m = re.search(r"Metered Cost:\s*\$?\s*([\d.,]+)", out)
+    credits_m = re.search(r"Credits:\s*-?\$?\s*([\d.,]+)", out)
+    billed_m = re.search(r"Billed Cost:\s*\$?\s*([\d.,]+)", out)
+    if not (metered_m and billed_m):
+        raise RuntimeError(f"Could not parse Modal billing summary output:\n{out}")
+
+    metered_cost = float(metered_m.group(1).replace(",", ""))
+    credits_applied = float(credits_m.group(1).replace(",", "")) if credits_m else 0.0
+    billed_cost = float(billed_m.group(1).replace(",", ""))
+
+    summary = {
+        "metered_cost_usd": round(metered_cost, 4),
+        "credits_applied_usd": round(credits_applied, 4),
+        "billed_cost_usd": round(billed_cost, 4),
+        "extra_est_usd": round(extra_est_usd, 4),
+        "projected_metered_usd": round(metered_cost + extra_est_usd, 4),
+        "cap_usd": cap_usd,
+    }
+    with _locked_ledger() as ledger:
+        ledger["providers"]["modal"] = summary
+
+    if require_zero_billed and billed_cost > 0.0:
+        raise RuntimeError(f"MODAL_REAL_BILLING_DETECTED: Billed Cost is ${billed_cost:.2f} (> $0.00)!")
+    if metered_cost + extra_est_usd > cap_usd:
+        raise RuntimeError(
+            f"MODAL_BUDGET_EXCEEDED: metered=${metered_cost:.2f} + extra=${extra_est_usd:.2f} > cap=${cap_usd:.2f}"
+        )
+    return summary
+
+
+def record_nebius_usage(
+    model: str,
+    input_tokens: int,
+    output_tokens: int,
+    cap_usd: float = 65.0,
+) -> dict[str, Any]:
+    """Record Nebius token usage cleanly under flock and enforce cumulative USD cap."""
+    assert_provider_allowed("nebius")
+    pin, pout = NEBIUS_PRICING_PER_1M.get(model, NEBIUS_FALLBACK_PER_1M)
+    delta_usd = (max(0, input_tokens) * pin + max(0, output_tokens) * pout) / 1_000_000.0
+    with _locked_ledger() as ledger:
+        prev = ledger["providers"].get("nebius", {})
+        total_usd = float(prev.get("spent_usd", 0.0)) + delta_usd
+        entry = {
+            "spent_usd": round(total_usd, 6),
+            "cap_usd": cap_usd,
+            "calls": int(prev.get("calls", 0)) + 1,
+            "input_tokens": int(prev.get("input_tokens", 0)) + max(0, input_tokens),
+            "output_tokens": int(prev.get("output_tokens", 0)) + max(0, output_tokens),
+            "last_model": model,
+        }
+        ledger["providers"]["nebius"] = entry
+    if total_usd > cap_usd:
+        raise RuntimeError(f"NEBIUS_BUDGET_EXCEEDED: spent=${total_usd:.4f} > cap=${cap_usd:.2f}")
+    return entry
+
+
+def assert_nebius_budget(cap_usd: float = 65.0, extra_est_usd: float = 0.0) -> dict[str, Any]:
+    """Check tracked Nebius spend before launching a batch."""
+    assert_provider_allowed("nebius")
+    with _locked_ledger() as ledger:
+        entry = dict(ledger["providers"].get("nebius", {"spent_usd": 0.0, "calls": 0, "input_tokens": 0, "output_tokens": 0}))
+        entry["cap_usd"] = cap_usd
+        entry["extra_est_usd"] = round(extra_est_usd, 4)
+        ledger["providers"]["nebius"] = entry
+    spent = float(entry.get("spent_usd", 0.0))
+    if spent + extra_est_usd > cap_usd:
+        raise RuntimeError(
+            f"NEBIUS_BUDGET_EXCEEDED: spent=${spent:.4f} + extra=${extra_est_usd:.2f} > cap=${cap_usd:.2f}"
+        )
+    return entry
+
+
+def check_firecrawl_budget(cap_used: int = 4500, baseline_credits: int = 11025) -> dict[str, Any]:
+    """Query Firecrawl `/v2/team/credit-usage` and guard credit burn."""
+    assert_provider_allowed("firecrawl")
+    key = _get_secret("FIRECRAWL_API_KEY")
+    resp = requests.get(
+        "https://api.firecrawl.dev/v2/team/credit-usage",
+        headers={"Authorization": f"Bearer {key}"},
+        timeout=20,
+    )
+    resp.raise_for_status()
+    data = resp.json().get("data", {})
+    remaining = int(data["remainingCredits"])
+    plan_credits = int(data.get("planCredits") or 0)
+    used_since_baseline = max(0, baseline_credits - remaining)
+    summary = {
+        "remaining_credits": remaining,
+        "plan_credits": plan_credits,
+        "baseline_credits": baseline_credits,
+        "used_since_baseline": used_since_baseline,
+        "cap_used": cap_used,
+    }
+    with _locked_ledger() as ledger:
+        ledger["providers"]["firecrawl"] = summary
+    if used_since_baseline > cap_used or remaining < 2000:
+        raise RuntimeError(
+            f"FIRECRAWL_BUDGET_EXCEEDED: used={used_since_baseline} (cap={cap_used}), remaining={remaining}"
+        )
+    return summary
+
+
+def check_tavily_budget(cap_used: int = 5000) -> dict[str, Any]:
+    """Query Tavily `/usage`, verify PAYG is disabled, and guard plan credit usage."""
+    assert_provider_allowed("tavily")
+    key = _get_secret("TAVILY_API_KEY")
+    resp = requests.get(
+        "https://api.tavily.com/usage",
+        headers={"Authorization": f"Bearer {key}"},
+        timeout=20,
+    )
+    resp.raise_for_status()
+    acct = resp.json().get("account", {})
+    plan_usage = int(acct.get("plan_usage") or 0)
+    plan_limit = int(acct.get("plan_limit") or 0)
+    paygo_usage = int(acct.get("paygo_usage") or 0)
+    paygo_limit = acct.get("paygo_limit")
+    paygo_off = paygo_limit is None and paygo_usage == 0
+    effective_cap = cap_used if paygo_off else min(cap_used, 800)
+
+    summary = {
+        "plan_usage": plan_usage,
+        "plan_limit": plan_limit,
+        "paygo_usage": paygo_usage,
+        "paygo_limit": paygo_limit,
+        "paygo_verified_off": paygo_off,
+        "effective_cap": effective_cap,
+    }
+    with _locked_ledger() as ledger:
+        ledger["providers"]["tavily"] = summary
+
+    if paygo_usage > 0:
+        raise RuntimeError(f"TAVILY_PAYGO_CHARGE_DETECTED: paygo_usage={paygo_usage}")
+    if plan_usage > effective_cap:
+        raise RuntimeError(f"TAVILY_BUDGET_EXCEEDED: plan_usage={plan_usage} > cap={effective_cap}")
+    return summary
+
+
+def check_openrouter_budget(cap_usd: float = 12.0) -> dict[str, Any]:
+    """Query OpenRouter `/api/v1/key` and enforce both spend cap and positive key headroom."""
+    assert_provider_allowed("openrouter")
+    key = _get_secret("OPENROUTER_API_KEY")
+    resp = requests.get(
+        "https://openrouter.ai/api/v1/key",
+        headers={"Authorization": f"Bearer {key}"},
+        timeout=20,
+    )
+    resp.raise_for_status()
+    data = resp.json().get("data", {})
+    limit = float(data.get("limit") or 0.0)
+    remaining = float(data.get("limit_remaining") if data.get("limit_remaining") is not None else limit)
+    spent = float(data.get("spend_usd") if data.get("spend_usd") is not None else max(0.0, limit - remaining))
+    summary = {
+        "limit_usd": round(limit, 4),
+        "limit_remaining_usd": round(remaining, 4),
+        "spend_usd": round(spent, 4),
+        "cap_usd": cap_usd,
+    }
+    with _locked_ledger() as ledger:
+        ledger["providers"]["openrouter"] = summary
+    if spent > cap_usd or (limit > 0.0 and remaining <= 2.0):
+        raise RuntimeError(
+            f"OPENROUTER_BUDGET_EXCEEDED: spend=${spent:.4f} (cap=${cap_usd:.2f}), remaining=${remaining:.2f}"
+        )
+    return summary
+
+
+def record_whitecircle_calls(n_calls: int, cap_calls: int = 72000) -> dict[str, Any]:
+    """Track White Circle API policy checks (`$0.0025/req`) against promo credit cap."""
+    assert_provider_allowed("white_circle")
+    with _locked_ledger() as ledger:
+        prev = ledger["providers"].get("white_circle", {})
+        calls = int(prev.get("calls", 0)) + max(0, n_calls)
+        entry = {
+            "calls": calls,
+            "cap_calls": cap_calls,
+            "est_usd": round(calls * 0.0025, 4),
+            "cap_usd": round(cap_calls * 0.0025, 2),
+        }
+        ledger["providers"]["white_circle"] = entry
+    if calls > cap_calls:
+        raise RuntimeError(f"WHITECIRCLE_BUDGET_EXCEEDED: calls={calls} > cap_calls={cap_calls}")
+    return entry
+
+
+def run_self_test() -> dict[str, Any]:
+    """Verify blocked-provider refusal and run live non-destructive budget checks."""
+    blocked_ok: dict[str, bool] = {}
+    for p in sorted(BLOCKED_PROVIDERS):
+        try:
+            assert_provider_allowed(p)
+        except RuntimeError:
+            blocked_ok[p] = True
+        else:
+            raise AssertionError(f"Expected RuntimeError for blocked provider '{p}'!")
+
+    report = {
+        "blocked_provider_tests": blocked_ok,
+        "huggingface": check_hf_jobs_budget(),
+        "modal": check_modal_budget(),
+        "nebius": assert_nebius_budget(),
+        "firecrawl": check_firecrawl_budget(),
+        "tavily": check_tavily_budget(),
+        "openrouter": check_openrouter_budget(),
+        "white_circle": record_whitecircle_calls(0),
+        "ledger_path": str(LEDGER_PATH),
+    }
+    return report
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Halo Competition free-credit budget guard")
+    parser.add_argument("--self-test", action="store_true", help="Verify blocked providers and live provider balances")
+    args = parser.parse_args()
+    if args.self_test:
+        print(json.dumps(run_self_test(), indent=2, sort_keys=True))
+
+
+if __name__ == "__main__":
+    main()
