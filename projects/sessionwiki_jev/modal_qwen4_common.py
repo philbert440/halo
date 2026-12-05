@@ -187,3 +187,13 @@ def prepare_vllm_qwen4_alias(
             shutil.copy2(str(tp.resolve()), str(tdst))
 
     return dst_root
+
+
+def decode_preserving_think(tok: Any, token_ids: Any) -> str:
+    """Decode token IDs preserving <think>/</think> while stripping all other tokenizer special tokens."""
+    ids = token_ids.tolist() if hasattr(token_ids, "tolist") else list(token_ids)
+    raw = tok.decode(ids, skip_special_tokens=False)
+    for sp in getattr(tok, "all_special_tokens", ()) or ():
+        if sp and sp not in ("<think>", "</think>"):
+            raw = raw.replace(sp, "")
+    return raw.strip()

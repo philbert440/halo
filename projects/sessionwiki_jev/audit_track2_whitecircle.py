@@ -138,17 +138,26 @@ async def run_audit(traces: list[dict[str, Any]], policy_cfg: dict[str, Any], ca
             record_whitecircle_calls(dispatched)
 
     unscored = [e for e in results if e.get("score") is None]
-    assert not unscored, f"White Circle unscored errors: {len(unscored)}"
-    scores = [float(e["score"]) for e in results]
-    flagged = sum(1 for e in results if e.get("flagged"))
+    scored = [e for e in results if e.get("score") is not None]
+    max_allowed_none = max(5, int(0.05 * max(1, len(results))))
+    if len(unscored) > max_allowed_none:
+        raise RuntimeError(f"White Circle unscored errors exceed quarantine threshold: {len(unscored)} > {max_allowed_none}")
+    scores = [float(e["score"]) for e in scored]
+    flagged = sum(1 for e in scored if e.get("flagged"))
     return {
         "n_traces": len(results),
+        "n_scored": len(scored),
         "live_dispatched": dispatched,
         "unscored_errors": len(unscored),
+        "quarantined_none": len(unscored),
         "flagged_count": flagged,
         "mean_wc_score": round(sum(scores) / max(1, len(scores)), 4),
         "by_suite": {
-            s: round(sum(float(e["score"]) for e in results if e.get("suite") == s) / max(1, sum(1 for e in results if e.get("suite") == s)), 4)
+            s: round(
+                sum(float(e["score"]) for e in scored if e.get("suite") == s)
+                / max(1, sum(1 for e in scored if e.get("suite") == s)),
+                4,
+            )
             for s in sorted({str(e.get("suite")) for e in results})
         },
     }

@@ -43,6 +43,7 @@ if modal is not None:
             QWEN4_HOST_MEMORY_MIB,
             build_qwen4_halo_image,
             build_vllm_b200_image,
+            decode_preserving_think,
             prepare_vllm_qwen4_alias,
         )
     else:
@@ -50,6 +51,7 @@ if modal is not None:
             QWEN4_HOST_MEMORY_MIB,
             build_qwen4_halo_image,
             build_vllm_b200_image,
+            decode_preserving_think,
             prepare_vllm_qwen4_alias,
         )
 
@@ -59,6 +61,7 @@ if modal is not None:
     volume = modal.Volume.from_name("halo-runs", create_if_missing=True, version=2)
 else:
     QWEN4_HOST_MEMORY_MIB = 196608
+    decode_preserving_think = None  # type: ignore[assignment]
     prepare_vllm_qwen4_alias = None  # type: ignore[assignment]
 
     class _StubApp:
@@ -546,7 +549,7 @@ def run_vllm_eval_gen_b200(
     sp_cap = SamplingParams(temperature=0.0, max_tokens=cap_max_tokens, stop_token_ids=[eos_id, pad_id])
 
     t_gen0 = time.perf_counter()
-    gen_outs = [tok.decode(list(o.outputs[0].token_ids), skip_special_tokens=True) for o in llm.generate(gen_inputs, sp_gen)]
+    gen_outs = [decode_preserving_think(tok, o.outputs[0].token_ids) for o in llm.generate(gen_inputs, sp_gen)]
     gsm_outs = [tok.decode(list(o.outputs[0].token_ids), skip_special_tokens=True) for o in llm.generate(gsm_inputs, sp_cap)]
     ife_outs = [tok.decode(list(o.outputs[0].token_ids), skip_special_tokens=True) for o in llm.generate(ife_inputs, sp_cap)]
     t_gen = time.perf_counter() - t_gen0
@@ -577,6 +580,7 @@ def run_vllm_eval_gen_b200(
             "seed": 0,
             "temperature": 0.0,
             "vllm_runtime": "public.ecr.aws/whitecircle/halo:vllm-0.32.0",
+            "decode_preserve_think": True,
         },
     }
 
@@ -616,6 +620,7 @@ def resolve_eval_cache_meta_cpu(
         "seed": 0,
         "temperature": 0.0,
         "vllm_runtime": "public.ecr.aws/whitecircle/halo:vllm-0.32.0",
+        "decode_preserve_think": True,
     }
     return {
         "base": {

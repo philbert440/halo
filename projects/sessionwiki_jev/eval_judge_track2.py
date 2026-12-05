@@ -244,7 +244,7 @@ def evaluate_model(args: argparse.Namespace) -> dict[str, Any]:
             stop_token_ids=[eos_id, pad_id],
         )
         t_gen0 = time.perf_counter()
-        raw_outs = [tok.decode(list(o.outputs[0].token_ids), skip_special_tokens=True) for o in llm.generate(gen_inputs, sp_gen)]
+        raw_outs = [mq4.decode_preserving_think(tok, o.outputs[0].token_ids) for o in llm.generate(gen_inputs, sp_gen)]
         gen_seconds = round(time.perf_counter() - t_gen0, 1)
 
         del llm

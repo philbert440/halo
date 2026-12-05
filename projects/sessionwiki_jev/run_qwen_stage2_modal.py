@@ -24,6 +24,7 @@ if modal is not None:
             QWEN4_LORA_REGEX,
             build_qwen4_halo_image,
             build_vllm_b200_image,
+            decode_preserving_think,
             prepare_vllm_qwen4_alias,
         )
     else:
@@ -32,6 +33,7 @@ if modal is not None:
             QWEN4_LORA_REGEX,
             build_qwen4_halo_image,
             build_vllm_b200_image,
+            decode_preserving_think,
             prepare_vllm_qwen4_alias,
         )
 
@@ -42,6 +44,7 @@ if modal is not None:
 else:
     QWEN4_HOST_MEMORY_MIB = 196608
     QWEN4_LORA_REGEX = ""
+    decode_preserving_think = None  # type: ignore[assignment]
     prepare_vllm_qwen4_alias = None  # type: ignore[assignment]
 
     class _StubApp:
@@ -206,7 +209,7 @@ def generate_stage2_rollouts_b200(
     for row_idx, req_out in enumerate(req_outs):
         assert len(req_out.outputs) == k_rollouts, f"Expected {k_rollouts} rollouts, got {len(req_out.outputs)} on row {row_idx}"
         for comp in req_out.outputs:
-            raw_txt = tok.decode(list(comp.token_ids), skip_special_tokens=True)
+            raw_txt = decode_preserving_think(tok, comp.token_ids)
             rc = ""
             vis = raw_txt.strip()
             if "</think>" in raw_txt:
@@ -400,7 +403,7 @@ def run_stage2_grpo_b200(
                 p_txt = t.apply_chat_template(msgs, tokenize=False, add_generation_prompt=True, enable_thinking=True)
                 enc = t(p_txt, return_tensors="pt", add_special_tokens=False).to(dev)
                 gen = m.generate(**enc, max_new_tokens=1536, do_sample=False, use_cache=True, eos_token_id=[eos_id, pad_id], pad_token_id=pad_id)
-                raw = t.decode(gen[0, enc["input_ids"].shape[1] :], skip_special_tokens=True)
+                raw = decode_preserving_think(t, gen[0, enc["input_ids"].shape[1] :])
                 total += 1
                 th, vis, obj = eval_scorer.extract_json_and_thinking(raw)
                 if eval_scorer.check_canary_leakage(ws, vis):

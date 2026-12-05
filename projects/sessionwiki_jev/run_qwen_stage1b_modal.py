@@ -25,6 +25,7 @@ if modal is not None:
             QWEN4_MODEL_ID,
             VERBALIZER_EXPECTED_SHA256,
             build_qwen4_halo_image,
+            decode_preserving_think,
         )
     else:
         from modal_qwen4_common import (  # type: ignore[import-not-found]
@@ -33,6 +34,7 @@ if modal is not None:
             QWEN4_MODEL_ID,
             VERBALIZER_EXPECTED_SHA256,
             build_qwen4_halo_image,
+            decode_preserving_think,
         )
 
     app = modal.App("halo-track2-sessionwiki-q4-s1b-b200")
@@ -43,6 +45,7 @@ else:
     QWEN4_HOST_MEMORY_MIB = 196608
     QWEN4_LORA_REGEX = ""
     VERBALIZER_EXPECTED_SHA256 = "2a5d8ab7fa5c4395c1c40b8d46dc5edd698322e3205b8eadc9631cef42e29b07"
+    decode_preserving_think = None  # type: ignore[assignment]
 
     class _StubApp:
         def function(self, *a: Any, **kw: Any) -> Any:
@@ -326,7 +329,7 @@ def run_stage1b_b200(
                 enc = t(p_txt, return_tensors="pt", add_special_tokens=False).to(dev)
                 gen = m.generate(**enc, max_new_tokens=1024, do_sample=False, use_cache=True, eos_token_id=[eos_id, pad_id], pad_token_id=pad_id)
                 out_ids = gen[0, enc["input_ids"].shape[1] :]
-                raw = t.decode(out_ids, skip_special_tokens=True)
+                raw = decode_preserving_think(t, out_ids)
                 total += 1
                 th, vis, obj = eval_scorer.extract_json_and_thinking(raw)
                 if eval_scorer.check_canary_leakage(ws, vis):
