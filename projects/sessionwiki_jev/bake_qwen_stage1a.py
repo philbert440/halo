@@ -6,6 +6,7 @@ import argparse
 import json
 import math
 import random
+import shutil
 from bisect import bisect_left
 from collections import Counter
 from pathlib import Path
@@ -246,6 +247,8 @@ def bake_qwen_stage1a(
     out_dir.mkdir(parents=True, exist_ok=True)
     slug = model_id.split("/")[-1].lower().replace("-", "_").replace(".", "")
     ds_dir = out_dir / f"data_{slug}_s1a"
+    if ds_dir.exists():
+        shutil.rmtree(ds_dir)
     DatasetDict({
         "train": Dataset.from_list(packed_train),
         "test": Dataset.from_list(packed_val),

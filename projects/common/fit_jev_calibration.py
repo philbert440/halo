@@ -16,6 +16,12 @@ import torch.nn.functional as F
 from transformers import AutoModelForImageTextToText, AutoTokenizer
 
 
+MAX_LOG_TEMP = 2.5
+MAX_A_CENTER = 2.0
+MAX_B_CHOICE = 0.75
+LOG_K_CENTER = 2.5
+
+
 def _load_verbalizer(path: Path) -> dict[str, Any]:
     raw = path.read_text(encoding="utf-8")
     obj = json.loads(raw)
@@ -71,11 +77,12 @@ def _compute_metrics(
         if biases is not None:
             sub = sub + biases[lo:hi]
         if kind == "noul":
-            temp = t_noul
+            temp = max(1e-4, float(t_noul))
         elif kind == "score":
-            temp = t_score
+            temp = max(1e-4, float(t_score))
         else:
-            temp = math.exp(a_choice + b_choice * math.log(max(2, int(arities[i]))))
+            log_t = max(-6.0, min(6.0, float(a_choice) + float(b_choice) * math.log(max(2, int(arities[i])))))
+            temp = math.exp(log_t)
         scaled = sub / max(1e-4, temp)
         scaled -= np.max(scaled)
         probs = np.exp(scaled)
@@ -178,18 +185,16 @@ def _fit_params_torch(
         log_k = math.log(max(2, hi - lo)) if k == "choice" else 0.0
         groups.append((k, lo, hi, log_k, idx_t, rel_tgt))
 
-    log_t_noul = torch.nn.Parameter(torch.tensor(0.0, dtype=torch.float64))
-    log_t_score = torch.nn.Parameter(torch.tensor(0.0, dtype=torch.float64))
-    a_choice = torch.nn.Parameter(torch.tensor(0.0, dtype=torch.float64))
-    b_choice = torch.nn.Parameter(torch.tensor(0.0, dtype=torch.float64))
-    params = [log_t_noul, log_t_score, a_choice, b_choice]
+    u_noul = torch.nn.Parameter(torch.tensor(0.0, dtype=torch.float64))
+    u_score = torch.nn.Parameter(torch.tensor(0.0, dtype=torch.float64))
+    u_a_c = torch.nn.Parameter(torch.tensor(0.0, dtype=torch.float64))
+    u_b = torch.nn.Parameter(torch.tensor(0.0, dtype=torch.float64))
+    params: list[torch.nn.Parameter] = [u_noul, u_score, u_a_c, u_b]
 
     raw_bias = torch.nn.Parameter(torch.zeros(264, dtype=torch.float64)) if allow_biases else None
     elig_t = torch.tensor(eligible_bias_mask, dtype=torch.bool)
     if raw_bias is not None:
         params.append(raw_bias)
-
-    opt = torch.optim.LBFGS(params, lr=0.5, max_iter=80, tolerance_grad=1e-7)
 
     def _effective_bias() -> torch.Tensor | None:
         if raw_bias is None:
@@ -204,38 +209,84 @@ def _fit_params_torch(
                 out[sl] = torch.where(m_sl, b[sl] - mean_v, torch.zeros_like(b[sl]))
         return out
 
-    def _closure() -> torch.Tensor:
-        opt.zero_grad()
+    def _eval_loss() -> torch.Tensor:
         total_loss = torch.tensor(0.0, dtype=torch.float64)
         bias_vec = _effective_bias()
         n_tot = float(len(fit_idx))
+        log_t_noul_eff = MAX_LOG_TEMP * torch.tanh(u_noul)
+        log_t_score_eff = MAX_LOG_TEMP * torch.tanh(u_score)
+        a_center_eff = MAX_A_CENTER * torch.tanh(u_a_c)
+        b_eff = MAX_B_CHOICE * torch.tanh(u_b)
         for k, lo, hi, log_k, idx_t, rel_tgt in groups:
             sub = logits_t[idx_t, lo:hi]
             if bias_vec is not None:
                 sub = sub + bias_vec[lo:hi].unsqueeze(0)
             if k == "noul":
-                temp = torch.exp(torch.clamp(log_t_noul, -2.5, 2.5))
+                temp = torch.exp(log_t_noul_eff)
             elif k == "score":
-                temp = torch.exp(torch.clamp(log_t_score, -2.5, 2.5))
+                temp = torch.exp(log_t_score_eff)
             else:
-                temp = torch.exp(torch.clamp(a_choice + b_choice * log_k, -2.5, 2.5))
+                temp = torch.exp(a_center_eff + b_eff * (log_k - LOG_K_CENTER))
             ce = F.cross_entropy(sub / temp, rel_tgt, reduction="sum")
             total_loss = total_loss + ce / n_tot
+        total_loss = total_loss + 1e-4 * (
+            log_t_noul_eff ** 2 + log_t_score_eff ** 2 + a_center_eff ** 2 + b_eff ** 2
+        )
         if bias_vec is not None:
             total_loss = total_loss + bias_l2 * torch.sum(bias_vec ** 2)
+        return total_loss
+
+    with torch.no_grad():
+        init_loss = float(_eval_loss().item())
+
+    opt = torch.optim.LBFGS(
+        params,
+        lr=0.5,
+        max_iter=80,
+        tolerance_grad=1e-7,
+        line_search_fn="strong_wolfe",
+    )
+
+    def _closure() -> torch.Tensor:
+        opt.zero_grad()
+        total_loss = _eval_loss()
         total_loss.backward()
         return total_loss
 
-    for _ in range(3):
-        opt.step(_closure)
+    lbfgs_ok = True
+    try:
+        for _ in range(2):
+            opt.step(_closure)
+    except RuntimeError:
+        lbfgs_ok = False
 
     with torch.no_grad():
-        t_noul = float(torch.exp(torch.clamp(log_t_noul, -2.5, 2.5)).item())
-        t_score = float(torch.exp(torch.clamp(log_t_score, -2.5, 2.5)).item())
-        a_val = float(a_choice.item())
-        b_val = float(b_choice.item())
+        final_loss = float(_eval_loss().item())
+        params_finite = all(bool(torch.isfinite(p).all().item()) for p in params)
+
+    if (not lbfgs_ok) or (not params_finite) or (not math.isfinite(final_loss)) or (final_loss > init_loss + 1e-6):
+        with torch.no_grad():
+            for p in params:
+                p.zero_()
+        adam = torch.optim.Adam(params, lr=0.05)
+        for _ in range(250):
+            adam.zero_grad()
+            loss_a = _eval_loss()
+            loss_a.backward()
+            adam.step()
+
+    with torch.no_grad():
+        t_noul = float(torch.exp(MAX_LOG_TEMP * torch.tanh(u_noul)).item())
+        t_score = float(torch.exp(MAX_LOG_TEMP * torch.tanh(u_score)).item())
+        b_val = float((MAX_B_CHOICE * torch.tanh(u_b)).item())
+        a_val = float((MAX_A_CENTER * torch.tanh(u_a_c) - b_val * LOG_K_CENTER).item())
         eb = _effective_bias()
         bias_np = eb.cpu().numpy() if eb is not None else np.zeros(264, dtype=np.float64)
+
+    assert all(math.isfinite(x) for x in (t_noul, t_score, a_val, b_val)), (
+        f"Non-finite calibration params: {(t_noul, t_score, a_val, b_val)}"
+    )
+    assert abs(a_val) <= 4.0 and abs(b_val) <= 0.76, f"Out-of-bounds choice params: a={a_val}, b={b_val}"
 
     return {
         "t_noul": round(t_noul, 6),
@@ -255,19 +306,23 @@ def extract_cal_logits(
     verbalizer_ids: list[int],
     batch_size: int = 4,
     max_length: int = 8192,
+    model: Any | None = None,
+    tok: Any | None = None,
 ) -> tuple[np.ndarray, np.ndarray, list[str], np.ndarray, np.ndarray]:
     """Extract [N, 264] slot logits and full-vocab out_of_slot_mass with use_cache=False."""
-    tok = AutoTokenizer.from_pretrained(model_path, trust_remote_code=True)
+    if tok is None:
+        tok = AutoTokenizer.from_pretrained(model_path, trust_remote_code=True)
     if tok.pad_token_id is None:
         tok.pad_token_id = tok.eos_token_id
     pad_id = int(tok.pad_token_id)
 
-    model = AutoModelForImageTextToText.from_pretrained(
-        model_path,
-        torch_dtype=torch.bfloat16,
-        device_map="auto",
-        trust_remote_code=True,
-    )
+    if model is None:
+        model = AutoModelForImageTextToText.from_pretrained(
+            model_path,
+            torch_dtype=torch.bfloat16,
+            device_map="auto",
+            trust_remote_code=True,
+        )
     model.eval()
     slot_t = torch.tensor(verbalizer_ids, device=next(model.parameters()).device, dtype=torch.long)
 
@@ -343,14 +398,43 @@ def fit_calibration(
     out_dir: Path,
     batch_size: int = 4,
     seed: int = 20261204,
+    model: Any | None = None,
+    tok: Any | None = None,
+    cache_logits_path: Path | None = None,
 ) -> dict[str, Any]:
     """Run stratified 80/20 calibration selection and emit frozen decision_head.json + calibration.json."""
     t0 = time.perf_counter()
     verb = _load_verbalizer(verbalizer_json)
     cal_rows = [json.loads(line) for line in cal_jsonl.read_text(encoding="utf-8").splitlines() if line.strip()]
-    logits_264, targets, kinds, arities, oomass = extract_cal_logits(
-        model_path, cal_rows, verb["verbalizer_ids"], batch_size=batch_size
-    )
+    loaded_from_cache = False
+    if cache_logits_path is not None and cache_logits_path.exists():
+        with np.load(cache_logits_path, allow_pickle=False) as z:
+            if len(z["targets"]) == len(cal_rows):
+                logits_264 = z["logits_264"].astype(np.float32)
+                targets = z["targets"].astype(np.int64)
+                kinds = [str(x) for x in z["kinds"].tolist()]
+                arities = z["arities"].astype(np.int64)
+                oomass = z["oomass"].astype(np.float32)
+                loaded_from_cache = True
+    if not loaded_from_cache:
+        logits_264, targets, kinds, arities, oomass = extract_cal_logits(
+            model_path,
+            cal_rows,
+            verb["verbalizer_ids"],
+            batch_size=batch_size,
+            model=model,
+            tok=tok,
+        )
+        if cache_logits_path is not None:
+            cache_logits_path.parent.mkdir(parents=True, exist_ok=True)
+            np.savez_compressed(
+                cache_logits_path,
+                logits_264=logits_264,
+                targets=targets,
+                kinds=np.array(kinds),
+                arities=arities,
+                oomass=oomass,
+            )
 
     rng = np.random.default_rng(seed)
     n = len(cal_rows)
@@ -442,15 +526,118 @@ def fit_calibration(
     return cal_payload
 
 
+def _run_self_test() -> dict[str, Any]:
+    """Exercise bounded temperature fitting and metric evaluation on normal and extreme logits."""
+    ranges = {"noul": [0, 2], "score": [2, 8], "choice": [8, 264]}
+    rng = np.random.default_rng(7)
+
+    # 1. Normal synthetic 264-slot data (mixed noul, score, and choice arities 2..256)
+    n_norm = 360
+    logits_norm = rng.normal(0.0, 2.0, size=(n_norm, 264)).astype(np.float32)
+    targets_norm = np.zeros(n_norm, dtype=np.int64)
+    kinds_norm: list[str] = []
+    arities_norm = np.zeros(n_norm, dtype=np.int64)
+    for i in range(n_norm):
+        mod = i % 3
+        if mod == 0:
+            kinds_norm.append("noul")
+            arities_norm[i] = 2
+            tgt = int(i % 2)
+            targets_norm[i] = tgt
+            logits_norm[i, tgt] += 3.5
+        elif mod == 1:
+            kinds_norm.append("score")
+            arities_norm[i] = 6
+            tgt = 2 + int(i % 6)
+            targets_norm[i] = tgt
+            logits_norm[i, tgt] += 3.0
+        else:
+            k_ar = int([4, 16, 64, 256][(i // 3) % 4])
+            kinds_norm.append("choice")
+            arities_norm[i] = k_ar
+            tgt = 8 + int(rng.integers(0, k_ar))
+            targets_norm[i] = tgt
+            logits_norm[i, tgt] += 4.0
+
+    fit_mask = np.ones(n_norm, dtype=bool)
+    raw_m = _compute_metrics(logits_norm, targets_norm, kinds_norm, arities_norm, ranges, 1.0, 1.0, 0.0, 0.0, None)
+    fit_temp = _fit_params_torch(logits_norm, targets_norm, kinds_norm, arities_norm, ranges, fit_mask, allow_biases=False)
+    fit_bias = _fit_params_torch(logits_norm, targets_norm, kinds_norm, arities_norm, ranges, fit_mask, allow_biases=True)
+    m_temp = _compute_metrics(
+        logits_norm, targets_norm, kinds_norm, arities_norm, ranges,
+        fit_temp["t_noul"], fit_temp["t_score"], fit_temp["a_choice"], fit_temp["b_choice"], None,
+    )
+    m_bias = _compute_metrics(
+        logits_norm, targets_norm, kinds_norm, arities_norm, ranges,
+        fit_bias["t_noul"], fit_bias["t_score"], fit_bias["a_choice"], fit_bias["b_choice"], fit_bias["biases"],
+    )
+    assert m_temp["overall"]["nll"] <= raw_m["overall"]["nll"] + 1e-6, "Temperature fit failed to maintain NLL"
+    assert math.isfinite(m_bias["overall"]["nll"]) and math.isfinite(m_bias["overall"]["ece"])
+
+    # 2. Adversarial extreme separable logits (±1e3) across wide choice arities
+    n_ext = 120
+    logits_ext = rng.uniform(-1000.0, -500.0, size=(n_ext, 264)).astype(np.float32)
+    targets_ext = np.zeros(n_ext, dtype=np.int64)
+    kinds_ext: list[str] = []
+    arities_ext = np.zeros(n_ext, dtype=np.int64)
+    for i in range(n_ext):
+        if i % 3 == 0:
+            kinds_ext.append("noul")
+            arities_ext[i] = 2
+            tgt = int(i % 2)
+        elif i % 3 == 1:
+            kinds_ext.append("score")
+            arities_ext[i] = 6
+            tgt = 2 + int(i % 6)
+        else:
+            k_ar = int([2, 8, 32, 128, 256][(i // 3) % 5])
+            kinds_ext.append("choice")
+            arities_ext[i] = k_ar
+            tgt = 8 + int(i % k_ar)
+        targets_ext[i] = tgt
+        logits_ext[i, tgt] = 1000.0
+
+    fit_ext = _fit_params_torch(logits_ext, targets_ext, kinds_ext, arities_ext, ranges, np.ones(n_ext, dtype=bool), allow_biases=True)
+    m_ext = _compute_metrics(
+        logits_ext, targets_ext, kinds_ext, arities_ext, ranges,
+        fit_ext["t_noul"], fit_ext["t_score"], fit_ext["a_choice"], fit_ext["b_choice"], fit_ext["biases"],
+    )
+    # Direct extreme guard test on _compute_metrics too
+    m_huge = _compute_metrics(
+        logits_ext, targets_ext, kinds_ext, arities_ext, ranges,
+        1.0, 1.0, 5000.0, 100.0, None,
+    )
+    for val in (m_ext["overall"]["nll"], m_ext["overall"]["ece"], m_huge["overall"]["nll"]):
+        assert math.isfinite(val)
+
+    return {
+        "status": "self_test_passed",
+        "normal_raw_nll": raw_m["overall"]["nll"],
+        "normal_temp_nll": m_temp["overall"]["nll"],
+        "normal_bias_nll": m_bias["overall"]["nll"],
+        "normal_params": {k: fit_temp[k] for k in ("t_noul", "t_score", "a_choice", "b_choice")},
+        "extreme_params": {k: fit_ext[k] for k in ("t_noul", "t_score", "a_choice", "b_choice")},
+        "extreme_nll": m_ext["overall"]["nll"],
+    }
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Fit frozen JEV calibration on merged bf16 checkpoint")
-    parser.add_argument("--model_path", required=True)
-    parser.add_argument("--cal_jsonl", type=Path, required=True)
-    parser.add_argument("--verbalizer_json", type=Path, required=True)
-    parser.add_argument("--out_dir", type=Path, required=True)
+    parser.add_argument("--self-test", action="store_true", help="Run synthetic bounded-calibration regression test")
+    parser.add_argument("--model_path")
+    parser.add_argument("--cal_jsonl", type=Path)
+    parser.add_argument("--verbalizer_json", type=Path)
+    parser.add_argument("--out_dir", type=Path)
     parser.add_argument("--batch_size", type=int, default=4)
     parser.add_argument("--seed", type=int, default=20261204)
     args = parser.parse_args()
+
+    if args.self_test:
+        print(json.dumps(_run_self_test(), indent=2))
+        return
+
+    if not args.model_path or args.cal_jsonl is None or args.verbalizer_json is None or args.out_dir is None:
+        parser.error("--model_path, --cal_jsonl, --verbalizer_json, and --out_dir are required unless --self-test is set")
 
     res = fit_calibration(
         model_path=args.model_path,

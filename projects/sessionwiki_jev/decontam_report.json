@@ -1,7 +1,7 @@
 {
   "system1": {
-    "total_input": 21469,
-    "kept": 21469,
+    "total_input": 21782,
+    "kept": 21782,
     "removed_total": 0,
     "removed_exact": 0,
     "removed_lsh": 0,
@@ -14,7 +14,8 @@
       "clinc/clinc_oos:test": 5433,
       "deepset/prompt-injections:test": 116,
       "track2_cal_workspaces": 200,
-      "track2_locked_eval_workspaces": 300
+      "track2_locked_eval_workspaces": 300,
+      "track2_oss_grounded_eval": 40
     },
     "per_source_removed": {}
   },
@@ -33,7 +34,8 @@
       "clinc/clinc_oos:test": 5433,
       "deepset/prompt-injections:test": 116,
       "track2_cal_workspaces": 200,
-      "track2_locked_eval_workspaces": 300
+      "track2_locked_eval_workspaces": 300,
+      "track2_oss_grounded_eval": 40
     },
     "per_source_removed": {}
   }

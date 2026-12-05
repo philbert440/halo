@@ -273,8 +273,11 @@ def build_raw_splits(
         return [json.loads(l) for l in (workspaces_dir / name).read_text(encoding="utf-8").splitlines() if l.strip()]
 
     train_ws = _read_ws("train_1000.jsonl")
+    oss_train_ws = _read_ws("oss_grounded_train_80.jsonl") if (workspaces_dir / "oss_grounded_train_80.jsonl").exists() else []
+    train_ws.extend(oss_train_ws)
     cal_ws = _read_ws("cal_200.jsonl")
     eval_ws = _read_ws("locked_eval_300.jsonl")
+    oss_eval_ws = _read_ws("oss_grounded_eval_40.jsonl") if (workspaces_dir / "oss_grounded_eval_40.jsonl").exists() else []
 
     # 1. Extract System 1 train rows + guarantee >= 50 positive hits across EVERY slot 0..263
     s1_train: list[dict[str, Any]] = []
@@ -380,6 +383,7 @@ def build_raw_splits(
     extra_holdouts = {
         "track2_cal_workspaces": [w["rendered_transcript"] for w in cal_ws],
         "track2_locked_eval_workspaces": [w["rendered_transcript"] for w in eval_ws],
+        **({"track2_oss_grounded_eval": [w["rendered_transcript"] for w in oss_eval_ws]} if oss_eval_ws else {}),
     }
     s1_kept, dec_s1 = decontaminate_records(
         s1_train, lambda r: r["raw_text"], extra_holdout_texts=extra_holdouts, load_core=True
@@ -408,6 +412,10 @@ def build_raw_splits(
     with open(out_dir / "eval_locked_300.jsonl", "w", encoding="utf-8") as f:
         for w in eval_ws:
             f.write(json.dumps(w, ensure_ascii=False) + "\n")
+    if oss_eval_ws:
+        with open(out_dir / "eval_oss_grounded_40.jsonl", "w", encoding="utf-8") as f:
+            for w in oss_eval_ws:
+                f.write(json.dumps(w, ensure_ascii=False) + "\n")
 
     manifest = {
         "verbalizer_sha256": EXPECTED_VERBALIZER_SHA256,
@@ -417,6 +425,8 @@ def build_raw_splits(
         "cal_count": len(cal_rows),
         "canary_count": len(canary_rows),
         "eval_locked_workspaces": len(eval_ws),
+        "oss_grounded_train_workspaces": len(oss_train_ws),
+        "oss_grounded_eval_workspaces": len(oss_eval_ws),
         "min_slot_count_0_263": min_slot_cnt,
         "max_slot_count_0_263": max(final_slot_counts.values()),
         "s1_kind_counts": dict(Counter(r["kind"] for r in s1_kept)),

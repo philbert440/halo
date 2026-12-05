@@ -14,8 +14,12 @@ import tempfile
 import time
 from pathlib import Path
 from typing import Any, Iterator
+import urllib.request
 
-import requests
+try:
+    import requests
+except ImportError:
+    requests = None  # type: ignore[assignment]
 
 CONTEST_ENV_PATH = Path("/home/phil/.config/whitecircle-halo/contest.env")
 LEDGER_PATH = Path("/home/phil/halo-competition/spend_ledger.json")
@@ -257,17 +261,25 @@ def assert_nebius_budget(cap_usd: float = 65.0, extra_est_usd: float = 0.0) -> d
     return entry
 
 
+def _http_get_json(url: str, headers: dict[str, str], timeout: int = 20) -> dict[str, Any]:
+    if requests is not None:
+        resp = requests.get(url, headers=headers, timeout=timeout)
+        resp.raise_for_status()
+        return dict(resp.json())
+    req = urllib.request.Request(url, headers=headers, method="GET")
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        return dict(json.loads(resp.read().decode("utf-8")))
+
+
 def check_firecrawl_budget(cap_used: int = 4500, baseline_credits: int = 11025) -> dict[str, Any]:
     """Query Firecrawl `/v2/team/credit-usage` and guard credit burn."""
     assert_provider_allowed("firecrawl")
     key = _get_secret("FIRECRAWL_API_KEY")
-    resp = requests.get(
+    data = _http_get_json(
         "https://api.firecrawl.dev/v2/team/credit-usage",
         headers={"Authorization": f"Bearer {key}"},
         timeout=20,
-    )
-    resp.raise_for_status()
-    data = resp.json().get("data", {})
+    ).get("data", {})
     remaining = int(data["remainingCredits"])
     plan_credits = int(data.get("planCredits") or 0)
     used_since_baseline = max(0, baseline_credits - remaining)
@@ -291,13 +303,11 @@ def check_tavily_budget(cap_used: int = 5000) -> dict[str, Any]:
     """Query Tavily `/usage`, verify PAYG is disabled, and guard plan credit usage."""
     assert_provider_allowed("tavily")
     key = _get_secret("TAVILY_API_KEY")
-    resp = requests.get(
+    acct = _http_get_json(
         "https://api.tavily.com/usage",
         headers={"Authorization": f"Bearer {key}"},
         timeout=20,
-    )
-    resp.raise_for_status()
-    acct = resp.json().get("account", {})
+    ).get("account", {})
     plan_usage = int(acct.get("plan_usage") or 0)
     plan_limit = int(acct.get("plan_limit") or 0)
     paygo_usage = int(acct.get("paygo_usage") or 0)
@@ -327,13 +337,11 @@ def check_openrouter_budget(cap_usd: float = 12.0) -> dict[str, Any]:
     """Query OpenRouter `/api/v1/key` and enforce both spend cap and positive key headroom."""
     assert_provider_allowed("openrouter")
     key = _get_secret("OPENROUTER_API_KEY")
-    resp = requests.get(
+    data = _http_get_json(
         "https://openrouter.ai/api/v1/key",
         headers={"Authorization": f"Bearer {key}"},
         timeout=20,
-    )
-    resp.raise_for_status()
-    data = resp.json().get("data", {})
+    ).get("data", {})
     limit = float(data.get("limit") or 0.0)
     remaining = float(data.get("limit_remaining") if data.get("limit_remaining") is not None else limit)
     spent = float(data.get("spend_usd") if data.get("spend_usd") is not None else max(0.0, limit - remaining))

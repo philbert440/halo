@@ -3,7 +3,7 @@
   "verbalizer_sha256": "2a5d8ab7fa5c4395c1c40b8d46dc5edd698322e3205b8eadc9631cef42e29b07",
   "eos_token_id": 248046,
   "pad_token_id": 248044,
-  "raw_s1_tokenized": 21469,
+  "raw_s1_tokenized": 21782,
   "anchors_tokenized": 570,
   "anchor_mode_counts": {
     "categorize": 160,
@@ -16,9 +16,9 @@
   "anchor_supervised_tokens": 107499,
   "s1_token_share": 0.26,
   "min_slot_count_0_263": 55,
-  "packed_train_rows": 5931,
-  "packed_val_rows": 118,
-  "total_packed_train_tokens": 48114840,
-  "packing_efficiency": 0.9903,
+  "packed_train_rows": 6090,
+  "packed_val_rows": 124,
+  "total_packed_train_tokens": 49412909,
+  "packing_efficiency": 0.9905,
   "dataset_dir": "/home/phil/halo-competition/local_data/track2_baked_qwen36/data_qwen36_35b_a3b_s1a"
 }

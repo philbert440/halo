@@ -283,15 +283,15 @@ dataloader_num_workers: 2
 
     disk_m, tok_d = _load_model(str(merged_local))
     disk_logits, disk_metrics = _score_canary(disk_m, tok_d)
-    del disk_m
-    gc.collect()
-    torch.cuda.empty_cache()
 
     drift = float(np.max(np.abs(disk_logits - inmem_logits)))
     flips = int(np.sum(np.argmax(disk_logits, axis=1) != np.argmax(inmem_logits, axis=1)))
     assert drift < 0.05 and flips == 0, f"Merge parity failed: drift={drift}, flips={flips}"
 
-    # Fit frozen 5k calibration
+    torch.cuda.empty_cache()
+    disk_m.eval()
+
+    # Fit frozen 5k calibration reusing loaded distributed bf16 model & tokenizer
     sys.path.insert(0, str(work_dir))
     import fit_jev_calibration  # type: ignore
 
@@ -301,7 +301,13 @@ dataloader_num_workers: 2
         verbalizer_json=verb_path,
         out_dir=out_dir,
         batch_size=1,
+        model=disk_m,
+        tok=tok_d,
+        cache_logits_path=out_dir / "cal_logits_s1a.npz",
     )
+    del disk_m
+    gc.collect()
+    torch.cuda.empty_cache()
 
     shutil.copytree(merged_local, out_dir / "merged_bf16", dirs_exist_ok=True)
     report = {

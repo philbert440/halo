@@ -1,0 +1,37 @@
+{
+  "train_count": 80,
+  "eval_count": 40,
+  "train_nebius_enriched": 80,
+  "eval_nebius_enriched": 40,
+  "train_oss_projects": [
+    "Apache Arrow",
+    "FastAPI",
+    "Kubernetes",
+    "Prometheus",
+    "Pydantic",
+    "Pytest",
+    "Ray",
+    "Ruff",
+    "SQLAlchemy",
+    "TRL",
+    "Transformers",
+    "TypeScript"
+  ],
+  "eval_oss_projects": [
+    "DuckDB",
+    "OpenTelemetry",
+    "Polars",
+    "vLLM"
+  ],
+  "project_overlap_count": 0,
+  "nebius_spend_usd": 0.31496,
+  "nebius_after": {
+    "calls": 2389,
+    "cap_usd": 65.0,
+    "input_tokens": 1617767,
+    "last_model": "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+    "output_tokens": 1040341,
+    "spent_usd": 3.467684,
+    "extra_est_usd": 0.0
+  }
+}
