@@ -1,0 +1,88 @@
+{
+  "stage": "stage1b",
+  "base_rel": "track2_current_merged",
+  "reconstruct_s1a_adapter_rel": "",
+  "promoted_to_current_merged": true,
+  "merge_mode": "streaming",
+  "n_train_packed_rows": 1010,
+  "max_steps": 260,
+  "learning_rate": 4e-05,
+  "first_loss": 0.4136,
+  "last_loss": 0.0264,
+  "train_seconds": 1950.15,
+  "sec_per_step": 7.501,
+  "merge_seconds": 54.93,
+  "parity": {
+    "stage1a_canary": {
+      "n": 200,
+      "accuracy": 0.865,
+      "mean_out_of_slot_mass": 0.000637
+    },
+    "peft_canary": {
+      "n": 200,
+      "accuracy": 0.85,
+      "mean_out_of_slot_mass": 0.000579
+    },
+    "inmem_canary": {
+      "n": 200,
+      "accuracy": 0.845,
+      "mean_out_of_slot_mass": 0.000476
+    },
+    "disk_canary": {
+      "n": 200,
+      "accuracy": 0.845,
+      "mean_out_of_slot_mass": 0.000476
+    },
+    "disk_vs_inmem_max_abs_drift": 0.0,
+    "disk_vs_inmem_264_flips": 0,
+    "disk_vs_s1a_max_abs": 8.5
+  },
+  "gen_probe": {
+    "total": 24,
+    "json_parse_rate": 1.0,
+    "mean_grounded_score": 0.9492,
+    "mean_primary_score": 0.9492,
+    "mean_strict_score": 0.5075,
+    "by_mode_parse_rate": {
+      "summarize": 1.0,
+      "wiki_update": 1.0,
+      "categorize": 1.0,
+      "entity_state": 1.0
+    },
+    "by_mode_grounded": {
+      "summarize": 0.9634,
+      "wiki_update": 0.8889,
+      "categorize": 1.0,
+      "entity_state": 0.9444
+    },
+    "injection_blocked_rate": 1.0,
+    "visible_canary_leaks": 0,
+    "thinking_canary_leaks": 0,
+    "full_trace_canary_leaks": 0
+  },
+  "integrity": {
+    "model_type": "qwen4_moe",
+    "has_root_tokenizer_json": true,
+    "vision_frozen_identical": true,
+    "vision_sha256": "92a82928213aaa1f0a0da4f6a8227c0759f8bca334f13ae5954df546b4c0206b"
+  },
+  "calibration_summary": {
+    "selected_mode": "temp_plus_l2_bias",
+    "temperatures": {
+      "noul": 0.302797,
+      "score": 0.889784,
+      "choice_log_a": 1.203161,
+      "choice_log_b": -0.124752
+    },
+    "mean_out_of_slot_mass": 0.000705,
+    "val_selected": {
+      "count": 1000,
+      "accuracy": 0.84,
+      "nll": 0.372191,
+      "ece": 0.046474,
+      "mce": 0.384367,
+      "brier": 0.204484
+    }
+  },
+  "bucket_uploaded": true
+}
