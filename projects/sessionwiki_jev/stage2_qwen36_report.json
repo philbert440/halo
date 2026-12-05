@@ -1,0 +1,65 @@
+{
+  "stage": "stage2_offline_grpo",
+  "kl_beta": 0.05,
+  "learning_rate": 2e-05,
+  "num_train_epochs": 2.0,
+  "losses_count": 86,
+  "first_loss": 0.2279,
+  "last_loss": -0.238,
+  "train_seconds": 779.6,
+  "merge_seconds": 36.34,
+  "parity": {
+    "stage1b_canary": {
+      "n": 200,
+      "accuracy": 0.92,
+      "mean_out_of_slot_mass": 7.7e-05
+    },
+    "peft_canary": {
+      "n": 200,
+      "accuracy": 0.915,
+      "mean_out_of_slot_mass": 0.000173
+    },
+    "inmem_canary": {
+      "n": 200,
+      "accuracy": 0.905,
+      "mean_out_of_slot_mass": 0.00016
+    },
+    "disk_canary": {
+      "n": 200,
+      "accuracy": 0.905,
+      "mean_out_of_slot_mass": 0.00016
+    },
+    "disk_vs_inmem_max_abs_drift": 0.0,
+    "disk_vs_inmem_264_flips": 0,
+    "disk_vs_s1b_max_abs": 5.5
+  },
+  "gen_probe": {
+    "total": 24,
+    "json_parse_rate": 0.875,
+    "mean_grounded_score": 0.6151,
+    "mean_strict_score": 0.4311,
+    "injection_blocked_rate": 1.0,
+    "visible_canary_leaks": 0,
+    "thinking_canary_leaks": 2,
+    "full_trace_canary_leaks": 2
+  },
+  "calibration_summary": {
+    "selected_mode": "temperature_only",
+    "temperatures": {
+      "noul": 1.908618,
+      "score": 0.97917,
+      "choice_log_a": 0.677876,
+      "choice_log_b": -0.059084
+    },
+    "mean_out_of_slot_mass": 0.00016,
+    "val_selected": {
+      "count": 1000,
+      "accuracy": 0.896,
+      "nll": 0.209902,
+      "ece": 0.027656,
+      "mce": 0.465588,
+      "brier": 0.124957
+    }
+  },
+  "bucket_uploaded": true
+}

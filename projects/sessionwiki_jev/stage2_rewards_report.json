@@ -1,0 +1,16 @@
+{
+  "input_rows": 240,
+  "kept_non_degenerate": 240,
+  "train_rows": 221,
+  "test_rows": 19,
+  "min_reward": -3.5,
+  "max_reward": 1.7,
+  "mean_reward": 0.577,
+  "out_ds_dir": "/home/phil/halo-competition/local_data/track2_s2/grpo_s2_ds",
+  "wc_stats": {
+    "target_rows": 88,
+    "total_completions": 264,
+    "dispatched": 264,
+    "unscored_none": 0
+  }
+}

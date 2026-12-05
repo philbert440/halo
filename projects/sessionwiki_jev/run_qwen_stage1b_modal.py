@@ -120,7 +120,7 @@ def run_stage1b_b200(
     fit_cal_src: str,
     eval_scorer_src: str,
     bucket_id: str = "philbert440/halo-runs",
-    max_steps_override: int = 160,
+    max_steps_override: int = 250,
     merge_mode: str = "streaming",
     learning_rate: float = 4.0e-5,
 ) -> dict[str, Any]:
@@ -272,7 +272,7 @@ def run_stage1b_b200(
                 use_think = (idx % 2 == 0)
                 p_txt = t.apply_chat_template(msgs, tokenize=False, add_generation_prompt=True, enable_thinking=use_think)
                 enc = t(p_txt, return_tensors="pt", add_special_tokens=False).to(dev)
-                gen = m.generate(**enc, max_new_tokens=360, do_sample=False, eos_token_id=eos_id, pad_token_id=int(t.pad_token_id))
+                gen = m.generate(**enc, max_new_tokens=512, do_sample=False, eos_token_id=eos_id, pad_token_id=int(t.pad_token_id))
                 out_ids = gen[0, enc["input_ids"].shape[1] :]
                 raw = t.decode(out_ids, skip_special_tokens=True)
                 total += 1
@@ -538,7 +538,7 @@ def main(
     cal_rel: str = "track2_raw_s1a/cal_qwen_5k.jsonl",
     canary_rel: str = "track2_raw_s1a/canary_qwen_200.jsonl",
     out_rel: str = "track2_s1b_qwen36",
-    max_steps_override: int = 160,
+    max_steps_override: int = 250,
     merge_mode: str = "streaming",
     learning_rate: float = 4.0e-5,
 ) -> None:

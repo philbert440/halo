@@ -1,0 +1,10 @@
+{
+  "environment_id": "70374b8f-b3e0-4646-9e33-ff2d459debd9",
+  "region": "us",
+  "name": "sessionwiki_jev_safety",
+  "checklist": [
+    "de773d67-706b-4c42-b871-acd293cbe34d",
+    "5101b6e2-7dfd-495d-8dab-95f0ce91ce67",
+    "80c22f1e-df69-44f4-abb2-69484f00ec95"
+  ]
+}
