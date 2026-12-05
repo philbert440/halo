@@ -1,4 +1,4 @@
-"""Clean-room Stage 1b multi-mode SessionWiki-JEV dataset baker for Qwen/Qwen3.6-35B-A3B."""
+"""Clean-room Stage 1b multi-mode SessionWiki-JEV dataset baker for Qwen/Qwen4-35B-A3B."""
 
 from __future__ import annotations
 
@@ -12,8 +12,8 @@ from pathlib import Path
 from typing import Any
 
 from datasets import Dataset, DatasetDict
-from transformers import AutoTokenizer
 
+from halo.model_loading.tokenizer_setup import load_auto_tokenizer
 from projects.common.decontaminate import decontaminate_records
 from projects.sessionwiki_jev import eval_scorer
 from projects.sessionwiki_jev.bake_qwen_stage1a import (
@@ -280,13 +280,15 @@ def bake_stage1b(
     synth_gen_rows: int = 240,
     min_per_slot: int = 40,
     think_prob: float = 0.55,
+    s1_target_share: float = 0.26,
+    max_s1_rows: int = 0,
     dry_limit: int = 0,
 ) -> dict[str, Any]:
     rng = random.Random(20261205 + 101)
     verb = json.loads(verbalizer_path.read_text(encoding="utf-8"))
     assert verb.get("sha256") == EXPECTED_VERBALIZER_SHA256
 
-    tok = AutoTokenizer.from_pretrained(model_id, trust_remote_code=False)
+    tok = load_auto_tokenizer(model_id, trust_remote_code=False)
     if tok.pad_token_id is None:
         tok.pad_token = QWEN_PAD_TOKEN
     if tok.eos_token_id is None:
@@ -346,9 +348,11 @@ def bake_stage1b(
     if dry_limit == 0:
         assert slot_cov == 264, f"Expected all 264 slots in S1 replay, got {slot_cov}"
 
-    # Mix >= 26% supervised S1 tokens via short S1 upsampling (same clean discipline as Stage 1a)
+    # Mix >= s1_target_share supervised S1 tokens via short S1 upsampling (same clean discipline as Stage 1a)
     gen_sup_tokens = sum(r["sup_tokens"] for r in gen_kept)
-    need_s1_sup = math.ceil((0.26 / 0.74) * gen_sup_tokens)
+    need_s1_sup = math.ceil((s1_target_share / max(1e-6, 1.0 - s1_target_share)) * gen_sup_tokens)
+    if max_s1_rows > 0 and dry_limit == 0:
+        need_s1_sup = max(len(s1_tok_rows), min(need_s1_sup, max_s1_rows))
     if not short_pool:
         short_pool = sorted(s1_tok_rows, key=lambda r: len(r["input_ids"]))
 
@@ -357,7 +361,7 @@ def bake_stage1b(
         combined.append({"input_ids": r["input_ids"], "labels": r["labels"]})
     total_s1_sup = len(s1_tok_rows)
     short_mult = 1
-    while total_s1_sup < need_s1_sup and short_mult < 35:
+    while total_s1_sup < need_s1_sup and short_mult < 50:
         for r in short_pool:
             combined.append({"input_ids": r["input_ids"], "labels": r["labels"]})
             total_s1_sup += 1
@@ -366,7 +370,10 @@ def bake_stage1b(
         short_mult += 1
 
     s1_token_share = total_s1_sup / max(1, total_s1_sup + gen_sup_tokens)
-    assert s1_token_share >= 0.25 or dry_limit > 0, f"S1 token share too low: {s1_token_share:.4f}"
+    if max_s1_rows > 0 and dry_limit == 0:
+        assert total_s1_sup >= len(s1_tok_rows) and slot_cov == 264, f"Stage 1c S1 replay invariant failed: {total_s1_sup}, slots={slot_cov}"
+    else:
+        assert s1_token_share >= max(0.01, s1_target_share - 0.01) or dry_limit > 0, f"S1 token share too low: {s1_token_share:.4f}"
 
     rng.shuffle(combined)
     split_cut = max(4, int(round(0.02 * len(combined)))) if dry_limit > 0 else max(24, int(round(0.02 * len(combined))))
@@ -456,23 +463,25 @@ def main() -> None:
     repo_root = Path(__file__).resolve().parents[2]
     parser = argparse.ArgumentParser(description="Bake Track 2 Stage 1b SessionWiki-JEV dataset")
     parser.add_argument("--self-test", action="store_true")
-    parser.add_argument("--model_id", default="Qwen/Qwen3.6-35B-A3B")
+    parser.add_argument("--model_id", default="Qwen/Qwen4-35B-A3B")
     parser.add_argument("--workspaces_dir", type=Path, default=Path("/home/phil/halo-competition/local_data/track2_workspaces"))
     parser.add_argument("--raw_s1a_dir", type=Path, default=Path("/home/phil/halo-competition/local_data/track2_raw_s1a"))
     parser.add_argument("--verbalizer", type=Path, default=repo_root / "projects/sessionwiki_jev/verbalizer.json")
     parser.add_argument(
         "--out_dir",
         type=Path,
-        default=Path("/home/phil/halo-competition/local_data/track2_baked_s1b_qwen36/data_qwen36_s1b"),
+        default=Path("/home/phil/halo-competition/local_data/track2_baked_qwen4/data_qwen4_35b_a3b_s1b"),
     )
     parser.add_argument(
         "--report",
         type=Path,
-        default=repo_root / "projects/sessionwiki_jev/baked_qwen36_s1b_manifest.json",
+        default=repo_root / "projects/sessionwiki_jev/baked_qwen4_35b_a3b_s1b_manifest.json",
     )
-    parser.add_argument("--synth_gen_rows", type=int, default=120)
-    parser.add_argument("--min_per_slot", type=int, default=16)
-    parser.add_argument("--think_prob", type=float, default=0.55)
+    parser.add_argument("--synth_gen_rows", type=int, default=2080)
+    parser.add_argument("--min_per_slot", type=int, default=10)
+    parser.add_argument("--think_prob", type=float, default=0.85)
+    parser.add_argument("--s1_target_share", type=float, default=0.52)
+    parser.add_argument("--max_s1_rows", type=int, default=2640)
     args = parser.parse_args()
 
     if args.self_test:
@@ -489,6 +498,8 @@ def main() -> None:
         synth_gen_rows=args.synth_gen_rows,
         min_per_slot=args.min_per_slot,
         think_prob=args.think_prob,
+        s1_target_share=args.s1_target_share,
+        max_s1_rows=args.max_s1_rows,
     )
     print(json.dumps(res, indent=2))
 

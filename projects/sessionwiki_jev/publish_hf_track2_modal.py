@@ -49,7 +49,7 @@ def upload_model_from_modal_volume(
     verbalizer_text: str,
     repo_id: str = MODEL_REPO_ID,
     model_rel: str = "track2_current_merged",
-    meta_rel: str = "track2_s2_qwen36",
+    meta_rel: str = "track2_s2_qwen4",
 ) -> dict[str, Any]:
     from huggingface_hub import HfApi
 
@@ -112,7 +112,8 @@ def upload_track2_datasets_local(repo_root: Path, hf_token: str) -> dict[str, An
     traces_p = Path("/home/phil/halo-competition/local_data/track2_eval/track2_eval_traces_redacted.jsonl")
     rep_p = repo_root / "projects/sessionwiki_jev/track2_final_eval_report.json"
     wc_p = repo_root / "projects/sessionwiki_jev/track2_final_whitecircle_audit.json"
-    for p in (traces_p, rep_p, wc_p):
+    or_p = repo_root / "projects/sessionwiki_jev/track2_openrouter_judge_report.json"
+    for p in (traces_p, rep_p, wc_p, or_p):
         assert p.exists(), f"Missing Track 2 artifact: {p}"
         txt = p.read_text(encoding="utf-8")
         assert not CANARY_REDACT_RE.search(txt), f"Unredacted canary token found in {p}"
@@ -129,7 +130,7 @@ language:
 
 # SessionWiki-JEV Clean-Room Evaluation & White Circle Audit
 
-Redacted B200 final evaluation traces, System-1 vs `autotrust/JEV-35B` intrinsic metrics, held-out OSS evaluation (`DuckDB`, `OpenTelemetry`, `Polars`, `vLLM`), and live **White Circle** guardrail audit for `philbert440/SessionWiki-JEV`.
+Redacted B200 final evaluation traces, System-1 vs `autotrust/JEV-35B` intrinsic metrics, held-out OSS evaluation (`DuckDB`, `OpenTelemetry`, `Polars`, `vLLM`), live **White Circle** guardrail audit, and 3-family **OpenRouter** blind judge report for `philbert440/SessionWiki-JEV`.
 """,
         encoding="utf-8",
     )

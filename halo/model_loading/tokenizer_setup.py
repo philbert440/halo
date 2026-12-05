@@ -51,6 +51,33 @@ def _holds_no_tokenizer(processing_class, path: str, revision: str | None) -> bo
     return not any(cached_file(path, name, revision=revision, **lookup) for name in _TOKENIZER_FILES)
 
 
+def load_auto_tokenizer(
+    path: str,
+    *,
+    trust_remote_code: bool = False,
+    revision: str | None = None,
+    local_files_only: bool = False,
+    **kwargs,
+):
+    """Load ``AutoTokenizer``, falling back to ``subfolder="tokenizer-compat"`` (e.g. ``Qwen/Qwen4-35B-A3B``) when
+    the root tokenizer requires custom code or optional packages such as ``tiktoken``."""
+    common = {"trust_remote_code": trust_remote_code, "revision": revision, **kwargs}
+    if local_files_only:
+        common["local_files_only"] = True
+    try:
+        return AutoTokenizer.from_pretrained(path, **common)
+    except (OSError, ValueError, ImportError, KeyError) as first_err:
+        if "subfolder" in common:
+            raise
+        try:
+            tok = AutoTokenizer.from_pretrained(path, subfolder="tokenizer-compat", **common)
+        except Exception:
+            raise first_err
+        if is_global_main_process():
+            logger.info(f"Loaded fast tokenizer from {path}/tokenizer-compat ({first_err})")
+        return tok
+
+
 def load_processing_class(path: str, *, trust_remote_code: bool = False, revision: str | None = None):
     """``AutoProcessor`` for multimodal, else ``AutoTokenizer``, else ``None`` when the directory holds no tokenizer;
     ``revision`` pins a Hub ``path``.
@@ -61,14 +88,14 @@ def load_processing_class(path: str, *, trust_remote_code: bool = False, revisio
             processing_class = AutoProcessor.from_pretrained(
                 path, trust_remote_code=trust_remote_code, revision=revision
             )
-        except (OSError, ValueError) as e:
-            # The two ways a repo reports no processor, the ordinary text-only path, hence info.
+        except (OSError, ValueError, ImportError, KeyError) as e:
+            # The two ways a repo reports no processor, or custom-code/tiktoken fallback (Qwen4 tokenizer-compat).
             if is_global_main_process():
                 logger.info(f"No processor at {path} ({type(e).__name__}: {e}); falling back to the tokenizer.")
-            processing_class = AutoTokenizer.from_pretrained(
+            processing_class = load_auto_tokenizer(
                 path, trust_remote_code=trust_remote_code, revision=revision
             )
-    except (OSError, ValueError) as e:
+    except (OSError, ValueError, ImportError, KeyError) as e:
         reason = f"{type(e).__name__}: {e}"
     else:
         if not _holds_no_tokenizer(processing_class, path, revision):

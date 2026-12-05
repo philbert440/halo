@@ -25,6 +25,7 @@ from halo.model_loading.model_preparation import (
     resolve_text_only_config,
 )
 from halo.model_loading.parallel.cp import load_cp_model, load_ep_cp_model
+from halo.model_loading.tokenizer_setup import load_auto_tokenizer
 from halo.model_loading.parallel.ep import load_ep_model
 from halo.model_loading.parallel.load_rules import (
     reject_ep_without_family,
@@ -408,7 +409,7 @@ def load_distributed_model(
             pp_size=parallelism_config.pp_size,
         )
 
-    tokenizer = AutoTokenizer.from_pretrained(
+    tokenizer = load_auto_tokenizer(
         model_name_or_path, trust_remote_code=trust_remote_code, revision=source.revision
     )
     # Half the collators force their side per call and the others inherit this, so a left-padding tokenizer

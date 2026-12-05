@@ -1,0 +1,29 @@
+{
+  "model_id": "Qwen/Qwen4-35B-A3B",
+  "verbalizer_sha256": "2a5d8ab7fa5c4395c1c40b8d46dc5edd698322e3205b8eadc9631cef42e29b07",
+  "dry_limit": 0,
+  "gen_rows_kept": 2400,
+  "oss_train_workspaces_included": 80,
+  "mode_counts": {
+    "summarize": 600,
+    "wiki_update": 600,
+    "categorize": 600,
+    "entity_state": 600
+  },
+  "think_true_count": 2036,
+  "think_false_count": 364,
+  "gen_supervised_tokens": 738634,
+  "s1_unique_rows": 2640,
+  "s1_slots_covered": 264,
+  "s1_supervised_tokens": 2640,
+  "s1_token_share": 0.0036,
+  "short_s1_upsample_factor": 1,
+  "packed_train_rows": 1010,
+  "packed_val_rows": 21,
+  "total_packed_train_tokens": 8214922,
+  "packing_efficiency": 0.9929,
+  "decontam_removed": 0,
+  "zero_canary_leaks_verified": true,
+  "zero_eval_overlap_verified": true,
+  "dataset_dir": "/home/phil/halo-competition/local_data/track2_baked_qwen4/data_qwen4_35b_a3b_s1b"
+}

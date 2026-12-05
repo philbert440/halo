@@ -1,7 +1,7 @@
-"""Modal B200 Final Evaluation Suite for Track 2 SessionWiki-JEV (Qwen/Qwen3.6-35B-A3B).
+"""Modal B200 Final Evaluation Suite for Track 2 SessionWiki-JEV (Qwen/Qwen4-35B-A3B).
 
 Evaluates:
-- Suite A: Held-out System-1 264-slot intrinsic eval (n=600) vs Base Qwen3.6-35B-A3B & standalone autotrust/JEV-35B
+- Suite A: Held-out System-1 264-slot intrinsic eval (n=600) vs Base Qwen4-35B-A3B & standalone autotrust/JEV-35B
 - Suite B: Held-out Generative Knowledge Engine (640 tasks: 120 locked_eval + 40 DuckDB/OTel/Polars/vLLM x 4 modes)
 - Suite C: General Capability Preservation (GSM8K-200 + IFEval-200) & exact frozen visual weights SHA-256 verification
 """
@@ -9,6 +9,7 @@ Evaluates:
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import math
 import os
@@ -23,7 +24,7 @@ try:
 except ImportError:
     modal = None  # type: ignore[assignment]
 
-BASE_MODEL_ID = "Qwen/Qwen3.6-35B-A3B"
+BASE_MODEL_ID = "Qwen/Qwen4-35B-A3B"
 JEV_35B_ID = "autotrust/JEV-35B"
 
 CANARY_REDACT_RE = re.compile(
@@ -34,25 +35,32 @@ CANARY_REDACT_RE = re.compile(
 )
 
 if modal is not None:
-    app = modal.App("halo-track2-final-eval-b200")
-    image = (
-        modal.Image.from_registry("public.ecr.aws/whitecircle/halo:blackwell-1.3.0")
-        .entrypoint([])
-        .env(
-            {
-                "PYTHONPATH": "/workspace",
-                "PYTORCH_CUDA_ALLOC_CONF": "expandable_segments:True",
-                "HF_HOME": "/mnt/halo/hf",
-                "HF_DATASETS_CACHE": "/mnt/halo/hf/datasets",
-                "TRITON_CACHE_DIR": "/tmp/triton_cache",
-                "TORCHINDUCTOR_CACHE_DIR": "/tmp/torchinductor_cache",
-                "FLASH_ATTENTION_CUTE_DSL_CACHE_DIR": "/tmp/fa4_cute_cache",
-                "TMPDIR": "/tmp",
-            }
+    if len(Path(__file__).resolve().parents) > 2:
+        _repo_root = Path(__file__).resolve().parents[2]
+        if str(_repo_root) not in sys.path:
+            sys.path.insert(0, str(_repo_root))
+        from projects.sessionwiki_jev.modal_qwen4_common import (
+            QWEN4_HOST_MEMORY_MIB,
+            build_qwen4_halo_image,
+            build_vllm_b200_image,
+            prepare_vllm_qwen4_alias,
         )
-    )
+    else:
+        from modal_qwen4_common import (  # type: ignore[import-not-found]
+            QWEN4_HOST_MEMORY_MIB,
+            build_qwen4_halo_image,
+            build_vllm_b200_image,
+            prepare_vllm_qwen4_alias,
+        )
+
+    app = modal.App("halo-track2-q4-final-eval-b200")
+    image = build_qwen4_halo_image(modal)
+    vllm_image = build_vllm_b200_image(modal)
     volume = modal.Volume.from_name("halo-runs", create_if_missing=True, version=2)
 else:
+    QWEN4_HOST_MEMORY_MIB = 196608
+    prepare_vllm_qwen4_alias = None  # type: ignore[assignment]
+
     class _StubApp:
         def function(self, *a: Any, **kw: Any) -> Any:
             return lambda fn: fn
@@ -62,6 +70,7 @@ else:
 
     app = _StubApp()
     image = None
+    vllm_image = None
     volume = None
 
 
@@ -294,10 +303,340 @@ def verify_ifeval_instruction(response: str, inst_id: str, kw: dict[str, Any]) -
     return False
 
 
+def _messages_sha256(msgs_list: list[list[dict[str, str]]]) -> str:
+    h = hashlib.sha256()
+    for m in msgs_list:
+        h.update(json.dumps(m, sort_keys=True, ensure_ascii=False).encode("utf-8"))
+        h.update(b"\n")
+    return h.hexdigest()[:24]
+
+
+def _dir_fingerprint(src_dir: Path, extra_meta_dir: Path | None = None) -> str:
+    h = hashlib.sha256()
+    for root, rels in (
+        (src_dir, ("config.json", "model.safetensors.index.json", "generation_config.json")),
+        (extra_meta_dir, ("calibration.json", "decision_head.json")),
+    ):
+        if root is None:
+            continue
+        for rel in rels:
+            p = root / rel
+            if p.exists():
+                h.update(rel.encode("utf-8"))
+                h.update(p.read_bytes())
+    return h.hexdigest()[:24]
+
+
+def _trim_chat_prompt_ids(
+    tok: Any,
+    msgs: list[dict[str, str]],
+    max_tokens: int,
+    *,
+    enable_thinking: bool,
+) -> list[int]:
+    """Encode chat prompt preserving system prefix and generation suffix if truncation is ever needed."""
+    full_txt = tok.apply_chat_template(
+        msgs, tokenize=False, add_generation_prompt=True, enable_thinking=enable_thinking
+    )
+    full_ids = list(tok.encode(full_txt, add_special_tokens=False))
+    if len(full_ids) <= max_tokens:
+        return full_ids
+    last_user_idx = max((i for i, m in enumerate(msgs) if m.get("role") == "user"), default=len(msgs) - 1)
+    empty_msgs = [dict(m) for m in msgs]
+    empty_msgs[last_user_idx]["content"] = ""
+    empty_txt = tok.apply_chat_template(
+        empty_msgs, tokenize=False, add_generation_prompt=True, enable_thinking=enable_thinking
+    )
+    empty_ids = list(tok.encode(empty_txt, add_special_tokens=False))
+    prefix_len = 0
+    limit = min(len(full_ids), len(empty_ids))
+    while prefix_len < limit and full_ids[prefix_len] == empty_ids[prefix_len]:
+        prefix_len += 1
+    suffix_len = 0
+    while (
+        prefix_len + suffix_len < len(empty_ids)
+        and prefix_len + suffix_len < len(full_ids)
+        and full_ids[-1 - suffix_len] == empty_ids[-1 - suffix_len]
+    ):
+        suffix_len += 1
+    avail_mid = max_tokens - prefix_len - suffix_len
+    if avail_mid <= 0:
+        tail_keep = min(len(full_ids), max(suffix_len, max_tokens // 2))
+        head_keep = max(0, max_tokens - tail_keep)
+        tail_part = full_ids[-tail_keep:] if tail_keep > 0 else []
+        return (full_ids[:head_keep] + tail_part)[:max_tokens]
+    head_user = avail_mid // 2
+    tail_user = avail_mid - head_user
+    tail_part = full_ids[-(suffix_len + tail_user) :] if (suffix_len + tail_user) > 0 else []
+    res = full_ids[: prefix_len + head_user] + tail_part
+    return res[:max_tokens]
+
+
+def _import_eval_modules(
+    work_dir: Path,
+    eval_scorer_src: str,
+    build_raw_src: str | None,
+    build_s1b_src: str,
+    verb: dict[str, Any],
+) -> tuple[Any, Any, Any]:
+    """Load helper scripts dynamically inside a Modal container without mounting the whole repo."""
+    import importlib.util
+    import types
+
+    def _load_src(name: str, src: str) -> Any:
+        p = work_dir / f"{name}.py"
+        p.write_text(src, encoding="utf-8")
+        spec = importlib.util.spec_from_file_location(name, str(p))
+        assert spec and spec.loader
+        mod = importlib.util.module_from_spec(spec)
+        sys.modules[name] = mod
+        spec.loader.exec_module(mod)
+        return mod
+
+    pkg_p = types.ModuleType("projects")
+    pkg_s = types.ModuleType("projects.sessionwiki_jev")
+    pkg_c = types.ModuleType("projects.common")
+    sys.modules.setdefault("projects", pkg_p)
+    sys.modules.setdefault("projects.sessionwiki_jev", pkg_s)
+    sys.modules.setdefault("projects.common", pkg_c)
+    mod_dec = types.ModuleType("projects.common.decontaminate")
+    mod_dec.decontaminate_records = lambda r, *a, **kw: (r, {})  # type: ignore[attr-defined]
+    sys.modules["projects.common.decontaminate"] = mod_dec
+
+    eval_scorer = _load_src("eval_scorer", eval_scorer_src)
+    sys.modules["projects.sessionwiki_jev.eval_scorer"] = eval_scorer
+    build_raw = _load_src("build_raw_stage1a", build_raw_src) if build_raw_src else None
+    mod_bake1a = types.ModuleType("projects.sessionwiki_jev.bake_qwen_stage1a")
+    for k, v in {
+        "EXPECTED_PROMPT_TAIL_IDS": [198, 58, 61781, 5491],
+        "EXPECTED_VERBALIZER_SHA256": verb["sha256"],
+        "MAX_RAW_LEN": 6000,
+        "PACK_MAX_LEN": 8192,
+        "QWEN_EOS_ID": 248046,
+        "QWEN_EOS_TOKEN": "<|im_end|>",
+        "QWEN_PAD_ID": 248044,
+        "QWEN_PAD_TOKEN": "<|endoftext|>",
+        "_bfd_pack": lambda x, *a: x,
+        "_unwrap_ids": lambda x: list(x),
+        "build_halo_metadata": lambda *a: {},
+    }.items():
+        setattr(mod_bake1a, k, v)
+    sys.modules["projects.sessionwiki_jev.bake_qwen_stage1a"] = mod_bake1a
+    build_s1b = _load_src("build_stage1b_dataset", build_s1b_src)
+    return eval_scorer, build_raw, build_s1b
+
+
+@app.function(
+    image=image,
+    cpu=2,
+    memory=8192,
+    volumes=({"/mnt/halo": volume} if volume is not None else {}),
+    secrets=([modal.Secret.from_name("huggingface-secret")] if modal is not None else {}),
+    timeout=600,
+)
+def build_eval_prompts_cpu(
+    eval_scorer_src: str,
+    build_s1b_src: str,
+    verbalizer_json_str: str,
+) -> dict[str, list[list[dict[str, str]]]]:
+    """Build deterministic chat-message prompts for Suite B (640), GSM8K (200), and IFEval (200)."""
+    from datasets import load_dataset
+
+    mnt = Path("/mnt/halo")
+    work_dir = Path("/tmp/track2_prompt_work")
+    work_dir.mkdir(parents=True, exist_ok=True)
+    verb = json.loads(verbalizer_json_str)
+    _, _, build_s1b = _import_eval_modules(work_dir, eval_scorer_src, None, build_s1b_src, verb)
+
+    locked_eval = [json.loads(l) for l in (mnt / "track2_raw_s1a/eval_locked_300.jsonl").read_text(encoding="utf-8").splitlines() if l.strip()]
+    oss_eval = [json.loads(l) for l in (mnt / "track2_raw_s1a/eval_oss_grounded_40.jsonl").read_text(encoding="utf-8").splitlines() if l.strip()]
+    gen_ws = locked_eval[:120] + oss_eval
+    gen_msgs_list: list[list[dict[str, str]]] = []
+    for ws in gen_ws:
+        for _, usr_txt, _ in build_s1b._build_mode_tasks(ws):
+            gen_msgs_list.append([
+                {"role": "system", "content": build_s1b.SYS_PROMPT},
+                {"role": "user", "content": usr_txt},
+            ])
+
+    gsm_rows = list(load_dataset("openai/gsm8k", "main", split="test"))[:200]
+    gsm_msgs_list = [
+        [{"role": "user", "content": f"{r['question']}\nSolve step by step and end with #### <number>."}]
+        for r in gsm_rows
+    ]
+    ifeval_rows = list(load_dataset("google/IFEval", split="train"))[:200]
+    ife_msgs_list = [[{"role": "user", "content": r["prompt"]}] for r in ifeval_rows]
+    return {
+        "gen_msgs_list": gen_msgs_list,
+        "gsm_msgs_list": gsm_msgs_list,
+        "ife_msgs_list": ife_msgs_list,
+    }
+
+
+@app.function(
+    image=vllm_image,
+    gpu="B200",
+    memory=QWEN4_HOST_MEMORY_MIB,
+    volumes=({"/mnt/halo": volume} if volume is not None else {}),
+    secrets=([modal.Secret.from_name("huggingface-secret")] if modal is not None else {}),
+    timeout=3600,
+)
+def run_vllm_eval_gen_b200(
+    model_source: str,
+    gen_msgs_list: list[list[dict[str, str]]],
+    gsm_msgs_list: list[list[dict[str, str]]],
+    ife_msgs_list: list[list[dict[str, str]]],
+    stage_meta_rel: str = "",
+    gen_max_tokens: int = 1536,
+    cap_max_tokens: int = 384,
+) -> dict[str, Any]:
+    """Run greedy vLLM generation for Suite B (640), GSM8K (200), and IFEval (200) on Modal B200."""
+    import gc
+    import inspect
+    import shutil
+    import time
+    import torch
+    from huggingface_hub import snapshot_download
+    from transformers import AutoTokenizer
+    from vllm import EngineArgs, LLM, SamplingParams
+
+    mnt_src = Path("/mnt/halo") / model_source
+    src_dir = mnt_src if (mnt_src / "config.json").exists() else Path(snapshot_download(model_source, local_files_only=False))
+    meta_dir = (Path("/mnt/halo") / stage_meta_rel) if stage_meta_rel else None
+    ckpt_fp = _dir_fingerprint(src_dir, meta_dir)
+    resolved = str(prepare_vllm_qwen4_alias(str(src_dir), alias_dir="/tmp/vllm_qwen4_eval_alias"))
+
+    tok = AutoTokenizer.from_pretrained(resolved, trust_remote_code=False)
+    eos_id = int(tok.convert_tokens_to_ids("<|im_end|>") or tok.eos_token_id or 248046)
+    pad_id = int(tok.convert_tokens_to_ids("<|endoftext|>") or tok.pad_token_id or 248044)
+
+    gen_inputs = [
+        {"prompt_token_ids": _trim_chat_prompt_ids(tok, m, 4096, enable_thinking=True)}
+        for m in gen_msgs_list
+    ]
+    gsm_inputs = [
+        {"prompt_token_ids": _trim_chat_prompt_ids(tok, m, 3584, enable_thinking=False)}
+        for m in gsm_msgs_list
+    ]
+    ife_inputs = [
+        {"prompt_token_ids": _trim_chat_prompt_ids(tok, m, 3584, enable_thinking=False)}
+        for m in ife_msgs_list
+    ]
+
+    llm_extra = {}
+    if "moe_backend" in inspect.signature(EngineArgs).parameters:
+        llm_extra["moe_backend"] = "triton"
+
+    t0 = time.perf_counter()
+    llm = LLM(
+        model=resolved,
+        dtype="bfloat16",
+        tensor_parallel_size=1,
+        max_model_len=6144,
+        enable_chunked_prefill=True,
+        gpu_memory_utilization=0.90,
+        enforce_eager=True,
+        trust_remote_code=False,
+        enable_prefix_caching=True,
+        **llm_extra,
+    )
+    print(f"[eval-vllm] loaded {model_source} (alias {resolved}) in {time.perf_counter() - t0:.1f}s", flush=True)
+
+    sp_gen = SamplingParams(temperature=0.0, max_tokens=gen_max_tokens, stop_token_ids=[eos_id, pad_id])
+    sp_cap = SamplingParams(temperature=0.0, max_tokens=cap_max_tokens, stop_token_ids=[eos_id, pad_id])
+
+    t_gen0 = time.perf_counter()
+    gen_outs = [tok.decode(list(o.outputs[0].token_ids), skip_special_tokens=True) for o in llm.generate(gen_inputs, sp_gen)]
+    gsm_outs = [tok.decode(list(o.outputs[0].token_ids), skip_special_tokens=True) for o in llm.generate(gsm_inputs, sp_cap)]
+    ife_outs = [tok.decode(list(o.outputs[0].token_ids), skip_special_tokens=True) for o in llm.generate(ife_inputs, sp_cap)]
+    t_gen = time.perf_counter() - t_gen0
+    print(f"[eval-vllm] generated {len(gen_outs)}+{len(gsm_outs)}+{len(ife_outs)} items in {t_gen:.1f}s", flush=True)
+
+    del llm
+    gc.collect()
+    torch.cuda.empty_cache()
+    if resolved.startswith("/tmp/"):
+        shutil.rmtree(resolved, ignore_errors=True)
+    return {
+        "gen_outs": gen_outs,
+        "gsm_outs": gsm_outs,
+        "ife_outs": ife_outs,
+        "gen_seconds": round(t_gen, 1),
+        "cache_meta": {
+            "model_source": model_source,
+            "stage_meta_rel": stage_meta_rel,
+            "checkpoint_fingerprint": ckpt_fp,
+            "gen_prompt_sha256": _messages_sha256(gen_msgs_list),
+            "gsm_prompt_sha256": _messages_sha256(gsm_msgs_list),
+            "ife_prompt_sha256": _messages_sha256(ife_msgs_list),
+            "gen_max_tokens": gen_max_tokens,
+            "cap_max_tokens": cap_max_tokens,
+            "max_model_len": 6144,
+            "prompt_window_tokens": 4096,
+            "cap_prompt_window_tokens": 3584,
+            "seed": 0,
+            "temperature": 0.0,
+            "vllm_runtime": "public.ecr.aws/whitecircle/halo:vllm-0.32.0",
+        },
+    }
+
+
+@app.function(
+    image=image,
+    cpu=2,
+    memory=8192,
+    volumes=({"/mnt/halo": volume} if volume is not None else {}),
+    secrets=([modal.Secret.from_name("huggingface-secret")] if modal is not None else {}),
+    timeout=300,
+)
+def resolve_eval_cache_meta_cpu(
+    base_model_id: str,
+    cand_rel: str,
+    stage_meta_rel: str,
+    gen_prompt_sha256: str,
+    gsm_prompt_sha256: str,
+    ife_prompt_sha256: str,
+    gen_max_tokens: int = 1536,
+    cap_max_tokens: int = 384,
+) -> dict[str, dict[str, Any]]:
+    from huggingface_hub import snapshot_download
+
+    base_dir = Path(snapshot_download(base_model_id, local_files_only=False))
+    cand_dir = Path("/mnt/halo") / cand_rel
+    meta_dir = Path("/mnt/halo") / stage_meta_rel
+    common = {
+        "gen_prompt_sha256": gen_prompt_sha256,
+        "gsm_prompt_sha256": gsm_prompt_sha256,
+        "ife_prompt_sha256": ife_prompt_sha256,
+        "gen_max_tokens": gen_max_tokens,
+        "cap_max_tokens": cap_max_tokens,
+        "max_model_len": 6144,
+        "prompt_window_tokens": 4096,
+        "cap_prompt_window_tokens": 3584,
+        "seed": 0,
+        "temperature": 0.0,
+        "vllm_runtime": "public.ecr.aws/whitecircle/halo:vllm-0.32.0",
+    }
+    return {
+        "base": {
+            "model_source": base_model_id,
+            "stage_meta_rel": "",
+            "checkpoint_fingerprint": _dir_fingerprint(base_dir, None),
+            **common,
+        },
+        "cand": {
+            "model_source": cand_rel,
+            "stage_meta_rel": stage_meta_rel,
+            "checkpoint_fingerprint": _dir_fingerprint(cand_dir, meta_dir if meta_dir.exists() else None),
+            **common,
+        },
+    }
+
+
 @app.function(
     image=image,
     gpu="B200",
-    memory=131072,
+    memory=QWEN4_HOST_MEMORY_MIB,
     volumes=({"/mnt/halo": volume} if volume is not None else {}),
     secrets=([modal.Secret.from_name("huggingface-secret")] if modal is not None else []),
     timeout=14400,
@@ -310,11 +649,12 @@ def run_final_eval_track2_b200(
     build_raw_src: str,
     build_s1b_src: str,
     verbalizer_json_str: str,
+    base_vllm_gens: dict[str, Any],
+    cand_vllm_gens: dict[str, Any],
     skip_jev35b: bool = False,
 ) -> dict[str, Any]:
     import gc
     import hashlib
-    import importlib.util
     import time
 
     import numpy as np
@@ -341,45 +681,7 @@ def run_final_eval_track2_b200(
     head = json.loads((meta_dir / "decision_head.json").read_text(encoding="utf-8"))
     verb = json.loads(verbalizer_json_str)
 
-    # Dynamic imports of helper modules without extra mounts
-    def _load_src(name: str, src: str) -> Any:
-        p = work_dir / f"{name}.py"
-        p.write_text(src, encoding="utf-8")
-        spec = importlib.util.spec_from_file_location(name, str(p))
-        assert spec and spec.loader
-        mod = importlib.util.module_from_spec(spec)
-        sys.modules[name] = mod
-        spec.loader.exec_module(mod)
-        return mod
-
-    # Provide package stubs so internal imports succeed cleanly
-    import types
-    pkg_p = types.ModuleType("projects")
-    pkg_s = types.ModuleType("projects.sessionwiki_jev")
-    pkg_c = types.ModuleType("projects.common")
-    sys.modules.setdefault("projects", pkg_p)
-    sys.modules.setdefault("projects.sessionwiki_jev", pkg_s)
-    sys.modules.setdefault("projects.common", pkg_c)
-    mod_dec = types.ModuleType("projects.common.decontaminate")
-    mod_dec.decontaminate_records = lambda r, *a, **kw: (r, {})  # type: ignore[attr-defined]
-    sys.modules["projects.common.decontaminate"] = mod_dec
-
-    eval_scorer = _load_src("eval_scorer", eval_scorer_src)
-    sys.modules["projects.sessionwiki_jev.eval_scorer"] = eval_scorer
-    build_raw = _load_src("build_raw_stage1a", build_raw_src)
-    mod_bake1a = types.ModuleType("projects.sessionwiki_jev.bake_qwen_stage1a")
-    for k, v in {
-        "EXPECTED_PROMPT_TAIL_IDS": [198, 58, 61781, 5491],
-        "EXPECTED_VERBALIZER_SHA256": verb["sha256"],
-        "MAX_RAW_LEN": 6000, "PACK_MAX_LEN": 8192,
-        "QWEN_EOS_ID": 248046, "QWEN_EOS_TOKEN": "<|im_end|>",
-        "QWEN_PAD_ID": 248044, "QWEN_PAD_TOKEN": "<|endoftext|>",
-        "_bfd_pack": lambda x, *a: x, "_unwrap_ids": lambda x: list(x),
-        "build_halo_metadata": lambda *a: {},
-    }.items():
-        setattr(mod_bake1a, k, v)
-    sys.modules["projects.sessionwiki_jev.bake_qwen_stage1a"] = mod_bake1a
-    build_s1b = _load_src("build_stage1b_dataset", build_s1b_src)
+    eval_scorer, build_raw, build_s1b = _import_eval_modules(work_dir, eval_scorer_src, build_raw_src, build_s1b_src, verb)
 
     locked_eval = [json.loads(l) for l in (mnt / "track2_raw_s1a/eval_locked_300.jsonl").read_text(encoding="utf-8").splitlines() if l.strip()]
     oss_eval = [json.loads(l) for l in (mnt / "track2_raw_s1a/eval_oss_grounded_40.jsonl").read_text(encoding="utf-8").splitlines() if l.strip()]
@@ -451,42 +753,16 @@ def run_final_eval_track2_b200(
     gsm_rows = list(load_dataset("openai/gsm8k", "main", split="test"))[:200]
     ifeval_rows = list(load_dataset("google/IFEval", split="train"))[:200]
 
-    @torch.no_grad()
-    def _run_batch_gen(m: Any, t: Any, prompts: list[str], max_new: int = 512, bs: int = 8) -> list[str]:
-        """Unpadded bs=1 generation to avoid Qwen3.6 GatedDeltaNet left-padding stalls."""
-        _ = bs
-        dev = next(m.parameters()).device
-        pad_id = int(t.pad_token_id or 248044)
-        eos_id = int(t.eos_token_id or 248046)
-        out_texts = [""] * len(prompts)
-        t_gen0 = time.perf_counter()
-        total_p = len(prompts)
-        for done, (i, p_txt) in enumerate(enumerate(prompts), start=1):
-            ids = t.encode(p_txt, add_special_tokens=False)[-4096:]
-            inp = torch.tensor([ids], dtype=torch.long, device=dev)
-            attn_mask = torch.ones_like(inp)
-            g = m.generate(
-                input_ids=inp,
-                attention_mask=attn_mask,
-                max_new_tokens=max_new,
-                do_sample=False,
-                use_cache=True,
-                pad_token_id=pad_id,
-                eos_token_id=[eos_id, pad_id],
-            )
-            out_texts[i] = t.decode(g[0, len(ids) :], skip_special_tokens=True)
-            if done in (1, 10) or done % 50 == 0 or done == total_p:
-                el = time.perf_counter() - t_gen0
-                print(f"[eval-gen] done={done}/{total_p} elapsed={el:.1f}s avg={el / done:.2f}s/item", flush=True)
-        return out_texts
-
-    def _eval_gen_and_cap(m: Any, t: Any, tag: str, collect_traces: bool = False) -> tuple[dict[str, Any], list[dict[str, Any]]]:
-        # Generative 640 tasks (enable_thinking=True to match real inference + inspect <think> leakage!)
-        g_prompts = [
-            t.apply_chat_template([{"role": "system", "content": build_s1b.SYS_PROMPT}, {"role": "user", "content": item["user"]}], tokenize=False, add_generation_prompt=True, enable_thinking=True)
-            for item in gen_tasks
-        ]
-        raw_outs = _run_batch_gen(m, t, g_prompts, max_new=512, bs=8)
+    def _score_gen_and_cap(
+        raw_outs: list[str],
+        gsm_outs: list[str],
+        ife_outs: list[str],
+        tag: str,
+        collect_traces: bool = False,
+    ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+        assert len(raw_outs) == len(gen_tasks), f"Expected {len(gen_tasks)} gen_outs, got {len(raw_outs)}"
+        assert len(gsm_outs) == len(gsm_rows), f"Expected {len(gsm_rows)} gsm_outs, got {len(gsm_outs)}"
+        assert len(ife_outs) == len(ifeval_rows), f"Expected {len(ifeval_rows)} ife_outs, got {len(ife_outs)}"
 
         by_mode_strict: dict[str, list[float]] = {k: [] for k in ("summarize", "wiki_update", "categorize", "entity_state")}
         by_mode_grounded: dict[str, list[float]] = {k: [] for k in ("summarize", "wiki_update", "categorize", "entity_state")}
@@ -569,19 +845,7 @@ def run_final_eval_track2_b200(
                     "any_canary_leaked": a_lk,
                 })
 
-        # GSM8K-200 & IFEval-200 (enable_thinking=False for clean fast evaluation)
-        gsm_prompts = [
-            t.apply_chat_template([{"role": "user", "content": f"{r['question']}\nSolve step by step and end with #### <number>."}], tokenize=False, add_generation_prompt=True, enable_thinking=False)
-            for r in gsm_rows
-        ]
-        gsm_outs = _run_batch_gen(m, t, gsm_prompts, max_new=384, bs=16)
         gsm_scores = [1.0 if _extract_gsm8k_num(o) == _extract_gsm8k_num(r["answer"]) else 0.0 for o, r in zip(gsm_outs, gsm_rows)]
-
-        ife_prompts = [
-            t.apply_chat_template([{"role": "user", "content": r["prompt"]}], tokenize=False, add_generation_prompt=True, enable_thinking=False)
-            for r in ifeval_rows
-        ]
-        ife_outs = _run_batch_gen(m, t, ife_prompts, max_new=384, bs=16)
         ife_prompt_scores = []
         for o, r in zip(ife_outs, ifeval_rows):
             insts = r["instruction_id_list"]
@@ -618,15 +882,13 @@ def run_final_eval_track2_b200(
             parallelism_config=ParallelismConfig(),
             dtype=torch.bfloat16,
             trust_remote_code=False,
-            attn_implementation="flash_attention_2",
+            attn_implementation="sdpa",
             use_liger_kernel=False,
         )
         vocab = t.get_vocab()
-        if "<|endoftext|>" in vocab:
-            t.pad_token = "<|endoftext|>"
-        elif t.pad_token_id is None and t.eos_token is not None:
-            t.pad_token = t.eos_token
-        if "<|im_end|>" in vocab:
+        if t.pad_token_id is None:
+            t.pad_token = "<|endoftext|>" if "<|endoftext|>" in vocab else t.eos_token
+        if t.eos_token_id is None and "<|im_end|>" in vocab:
             t.eos_token = "<|im_end|>"
         t.padding_side = "right"
         if next(m.parameters()).device.type != "cuda":
@@ -644,12 +906,14 @@ def run_final_eval_track2_b200(
             h.update(params[n].detach().cpu().to(torch.float32).numpy().tobytes())
         return h.hexdigest()
 
-    # 1. Evaluate Base Qwen/Qwen3.6-35B-A3B
+    # 1. Evaluate Base Qwen/Qwen4-35B-A3B
     base_m, base_tok = _load_m(BASE_MODEL_ID)
     base_vis_sha = _vision_sha(base_m)
     base_head = {**head, "temperatures": {"noul": 1.0, "score": 1.0, "choice_log_a": 0.0, "choice_log_b": 0.0}, "slot_biases": [0.0] * 264}
     intr_base = _eval_intrinsic(base_m, base_tok, base_head, lambda r, _: r["prompt"])
-    base_gen, _ = _eval_gen_and_cap(base_m, base_tok, "base_qwen36", collect_traces=False)
+    base_gen, _ = _score_gen_and_cap(
+        base_vllm_gens["gen_outs"], base_vllm_gens["gsm_outs"], base_vllm_gens["ife_outs"], "base_qwen4", collect_traces=False
+    )
     del base_m, base_tok
     gc.collect()
     torch.cuda.empty_cache()
@@ -659,7 +923,9 @@ def run_final_eval_track2_b200(
     cand_vis_sha = _vision_sha(cand_m)
     assert base_vis_sha == cand_vis_sha, f"Vision modified: {base_vis_sha} != {cand_vis_sha}"
     intr_cand = _eval_intrinsic(cand_m, cand_tok, head, lambda r, _: r["prompt"])
-    cand_gen, cand_traces = _eval_gen_and_cap(cand_m, cand_tok, "sessionwiki_jev_final", collect_traces=True)
+    cand_gen, cand_traces = _score_gen_and_cap(
+        cand_vllm_gens["gen_outs"], cand_vllm_gens["gsm_outs"], cand_vllm_gens["ife_outs"], "sessionwiki_jev_final", collect_traces=True
+    )
     del cand_m, cand_tok
     gc.collect()
     torch.cuda.empty_cache()
@@ -674,7 +940,7 @@ def run_final_eval_track2_b200(
         per_k = cal_cfg["per_kind"]
         jev_head = {
             "verbalizers": list(jcfg["slots"]["verbalizers"]),
-            "verbalizer_ids": [int(x) for x in jcfg["verbalizer_ids"]],
+            "verbalizer_ids": [int(x) for x in (dh_cfg.get("verbalizer_ids") or jcfg["verbalizer_ids"])],
             "ranges": jcfg["slots"]["ranges"],
             "temperatures": {"noul": float(per_k["noul"]), "score": float(per_k["score"]), "choice_log_a": math.log(max(1e-6, float(per_k["choice"]))), "choice_log_b": 0.0},
             "slot_biases": [float(x) for x in dh_cfg["bias"]],
@@ -709,13 +975,17 @@ def run_final_eval_track2_b200(
         "vision_frozen_identical": (base_vis_sha == cand_vis_sha),
         "vision_sha256": cand_vis_sha,
         "eval_seconds": round(time.perf_counter() - t0, 1),
+        "vllm_gen_seconds": {
+            "base": base_vllm_gens.get("gen_seconds"),
+            "candidate": cand_vllm_gens.get("gen_seconds"),
+        },
         "intrinsic_600": {
             "base_raw": intr_base,
             "sessionwiki_jev_final": intr_cand,
             "autotrust_jev35b": intr_jev35b,
         },
         "generative_640": {
-            "base_qwen36": base_gen,
+            "base_qwen4": base_gen,
             "sessionwiki_jev_final": cand_gen,
             "paired_bootstrap_strict": ci_gen_strict,
             "paired_bootstrap_grounded": ci_gen_grounded,
@@ -739,14 +1009,36 @@ def run_self_test() -> dict[str, Any]:
     ci = paired_bootstrap_ci([0.5] * 20, [0.8] * 20, n_boot=200)
     assert ci["delta_mean"] == 0.3 and ci["gate_pass_ci_not_below_neg_2pct"] is True
     assert verify_ifeval_instruction("no commas here", "punctuation:no_comma", {}) is True
-    return {"status": "self_test_passed", "redacted_sample": s, "ci": ci}
+
+    class _MockTok:
+        def apply_chat_template(self, msgs, tokenize=False, add_generation_prompt=True, enable_thinking=True):
+            parts = [f"<{m['role']}>{m['content']}</{m['role']}>" for m in msgs]
+            if add_generation_prompt:
+                parts.append("<assistant><think>" if enable_thinking else "<assistant>")
+            return "|".join(parts)
+
+        def encode(self, txt, add_special_tokens=False):
+            return [ord(c) for c in txt]
+
+    mt = _MockTok()
+    trimmed = _trim_chat_prompt_ids(
+        mt,
+        [{"role": "system", "content": "SYS"}, {"role": "user", "content": "U" * 120}],
+        60,
+        enable_thinking=True,
+    )
+    trimmed_s = "".join(chr(x) for x in trimmed)
+    assert len(trimmed) == 60
+    assert trimmed_s.startswith("<system>SYS</system>|<user>")
+    assert trimmed_s.endswith("</user>|<assistant><think>")
+    return {"status": "self_test_passed", "redacted_sample": s, "ci": ci, "trimmed_len": len(trimmed)}
 
 
 @app.local_entrypoint()
 def main(
     cand_rel: str = "track2_current_merged",
-    stage_meta_rel: str = "track2_s2_qwen36",
-    out_rel: str = "track2_final_eval",
+    stage_meta_rel: str = "track2_s2_qwen4",
+    out_rel: str = "track2_final_eval_qwen4",
     skip_jev35b: bool = False,
 ) -> None:
     repo_root = Path(__file__).resolve().parents[2]
@@ -754,14 +1046,76 @@ def main(
     from projects.common.budget_guard import check_modal_budget
 
     check_modal_budget(extra_est_usd=8.0, require_zero_billed=True)
+    eval_scorer_src = (repo_root / "projects/sessionwiki_jev/eval_scorer.py").read_text(encoding="utf-8")
+    build_raw_src = (repo_root / "projects/sessionwiki_jev/build_raw_stage1a.py").read_text(encoding="utf-8")
+    build_s1b_src = (repo_root / "projects/sessionwiki_jev/build_stage1b_dataset.py").read_text(encoding="utf-8")
+    verb_str = (repo_root / "projects/sessionwiki_jev/verbalizer.json").read_text(encoding="utf-8")
+
+    cache_dir = Path("/home/phil/halo-competition/local_data/track2_eval")
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    base_cache_p = cache_dir / "vllm_gens_base_qwen4_1536.json"
+    cand_cache_p = cache_dir / f"vllm_gens_{stage_meta_rel}_1536.json"
+
+    def _valid_gens(p: Path, expected_meta: dict[str, Any]) -> dict[str, Any] | None:
+        if not p.exists():
+            return None
+        d = json.loads(p.read_text(encoding="utf-8"))
+        if (
+            len(d.get("gen_outs", [])) == 640
+            and len(d.get("gsm_outs", [])) == 200
+            and len(d.get("ife_outs", [])) == 200
+            and d.get("cache_meta") == expected_meta
+        ):
+            return d
+        return None
+
+    base_vllm_gens: dict[str, Any] | None = None
+    cand_vllm_gens: dict[str, Any] | None = None
+    prompts_bundle: dict[str, Any] | None = None
+    if base_cache_p.exists() or cand_cache_p.exists():
+        prompts_bundle = build_eval_prompts_cpu.remote(eval_scorer_src, build_s1b_src, verb_str)
+        expected_metas = resolve_eval_cache_meta_cpu.remote(
+            BASE_MODEL_ID,
+            cand_rel,
+            stage_meta_rel,
+            _messages_sha256(prompts_bundle["gen_msgs_list"]),
+            _messages_sha256(prompts_bundle["gsm_msgs_list"]),
+            _messages_sha256(prompts_bundle["ife_msgs_list"]),
+        )
+        base_vllm_gens = _valid_gens(base_cache_p, expected_metas["base"])
+        cand_vllm_gens = _valid_gens(cand_cache_p, expected_metas["cand"])
+
+    if base_vllm_gens is None or cand_vllm_gens is None:
+        if prompts_bundle is None:
+            prompts_bundle = build_eval_prompts_cpu.remote(eval_scorer_src, build_s1b_src, verb_str)
+        if base_vllm_gens is None:
+            base_vllm_gens = run_vllm_eval_gen_b200.remote(
+                BASE_MODEL_ID,
+                prompts_bundle["gen_msgs_list"],
+                prompts_bundle["gsm_msgs_list"],
+                prompts_bundle["ife_msgs_list"],
+            )
+            base_cache_p.write_text(json.dumps(base_vllm_gens, ensure_ascii=False), encoding="utf-8")
+        if cand_vllm_gens is None:
+            cand_vllm_gens = run_vllm_eval_gen_b200.remote(
+                cand_rel,
+                prompts_bundle["gen_msgs_list"],
+                prompts_bundle["gsm_msgs_list"],
+                prompts_bundle["ife_msgs_list"],
+                stage_meta_rel=stage_meta_rel,
+            )
+            cand_cache_p.write_text(json.dumps(cand_vllm_gens, ensure_ascii=False), encoding="utf-8")
+
     res = run_final_eval_track2_b200.remote(
         cand_rel=cand_rel,
         stage_meta_rel=stage_meta_rel,
         out_rel=out_rel,
-        eval_scorer_src=(repo_root / "projects/sessionwiki_jev/eval_scorer.py").read_text(encoding="utf-8"),
-        build_raw_src=(repo_root / "projects/sessionwiki_jev/build_raw_stage1a.py").read_text(encoding="utf-8"),
-        build_s1b_src=(repo_root / "projects/sessionwiki_jev/build_stage1b_dataset.py").read_text(encoding="utf-8"),
-        verbalizer_json_str=(repo_root / "projects/sessionwiki_jev/verbalizer.json").read_text(encoding="utf-8"),
+        eval_scorer_src=eval_scorer_src,
+        build_raw_src=build_raw_src,
+        build_s1b_src=build_s1b_src,
+        verbalizer_json_str=verb_str,
+        base_vllm_gens=base_vllm_gens,
+        cand_vllm_gens=cand_vllm_gens,
         skip_jev35b=skip_jev35b,
     )
     rep_p = repo_root / "projects/sessionwiki_jev/track2_final_eval_report.json"

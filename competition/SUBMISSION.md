@@ -6,7 +6,7 @@ update this file in the same commit as the manifest, and state no number here th
 ## Track
 
 - Track: ft-hf
-- Model: Qwen/Qwen3.5-9B
+- Model: Qwen/Qwen4-35B-A3B
 - Category (optimization tracks): none
 - Reference row (optimization tracks): none
 - Best-use tracks: white-circle, modal, nebius, firecrawl, openrouter, lovable
@@ -16,7 +16,7 @@ update this file in the same commit as the manifest, and state no number here th
 ## What changed and why
 
 <!-- Three to six sentences: what you changed, where in Halo, and why it is better. -->
-Post-trains `Qwen/Qwen3.5-9B` with Halo 1.3.0 on 100% clean-room synthetic multi-session agent workspaces to unify `[S#:T#]`-cited session summarization, section-preserving incremental wiki patching, calibrated 264-slot JEV categorization/triage, and temporal entity-state writing with synthetic secret redaction and prompt-injection resistance.
+Post-trains `Qwen/Qwen4-35B-A3B` with Halo 1.3.0 on 100% clean-room synthetic multi-session agent workspaces to unify `[S#:T#]`-cited session summarization, section-preserving incremental wiki patching, calibrated 264-slot JEV categorization/triage, and temporal entity-state writing with synthetic secret redaction and prompt-injection resistance.
 
 ## Result
 

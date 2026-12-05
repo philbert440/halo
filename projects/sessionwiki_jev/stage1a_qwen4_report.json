@@ -1,0 +1,92 @@
+{
+  "model_id": "Qwen/Qwen4-35B-A3B",
+  "smoke_only": false,
+  "merge_mode": "streaming",
+  "dataset_source": "hf_bucket:buckets/philbert440/halo-runs/track2_baked_qwen4/data_qwen4_35b_a3b_s1a",
+  "lora_regex": "^model\\.language_model\\.layers\\.\\d+\\.(?:self_attn\\.(?:q_proj|k_proj|v_proj|o_proj)|linear_attn\\.(?:in_proj_qkv|in_proj_z|in_proj_a|in_proj_b|out_proj))$",
+  "matched_linear_modules": 190,
+  "adapter_tensor_count": 380,
+  "bad_vis": [],
+  "bad_routed": [],
+  "n_train_packed_rows": 6092,
+  "max_steps": 350,
+  "logged_steps": 350,
+  "first_loss": 7.987,
+  "last_loss": 0.1244,
+  "train_seconds": 2733.59,
+  "sec_per_step": 7.81,
+  "merge_seconds": 39.73,
+  "peak_cuda_gb": 73.4,
+  "rolling_merged_path": "/mnt/halo/track2_current_merged",
+  "disk_before": {
+    "tmp": {
+      "total_gb": 512.0,
+      "used_gb": 0.0,
+      "free_gb": 512.0
+    },
+    "mnt_halo": {
+      "total_gb": 381.47,
+      "used_gb": 0.0,
+      "free_gb": 381.47
+    }
+  },
+  "disk_after": {
+    "tmp": {
+      "total_gb": 512.0,
+      "used_gb": 107.2,
+      "free_gb": 404.8
+    },
+    "mnt_halo": {
+      "total_gb": 381.47,
+      "used_gb": 0.0,
+      "free_gb": 381.47
+    }
+  },
+  "parity": {
+    "base_canary": {
+      "n": 200,
+      "accuracy": 0.585,
+      "mean_out_of_slot_mass": 0.982213
+    },
+    "peft_canary": {
+      "n": 200,
+      "accuracy": 0.855,
+      "mean_out_of_slot_mass": 0.000564
+    },
+    "inmem_canary": {
+      "n": 200,
+      "accuracy": 0.845,
+      "mean_out_of_slot_mass": 0.00062
+    },
+    "disk_canary": {
+      "n": 200,
+      "accuracy": 0.845,
+      "mean_out_of_slot_mass": 0.00062
+    },
+    "disk_vs_inmem_max_abs_drift": 0.0,
+    "disk_vs_inmem_264_flips": 0,
+    "disk_vs_peft_max_abs_drift": 5.5625,
+    "disk_vs_peft_264_flips": 4,
+    "disk_vs_base_max_abs": 22.15625
+  },
+  "calibration_summary": {
+    "selected_mode": "temperature_only",
+    "temperatures": {
+      "noul": 0.772239,
+      "score": 0.896821,
+      "choice_log_a": 1.109946,
+      "choice_log_b": -0.135473
+    },
+    "mean_out_of_slot_mass": 0.000669,
+    "val_selected": {
+      "count": 1000,
+      "accuracy": 0.854,
+      "nll": 0.332086,
+      "ece": 0.032079,
+      "mce": 0.165697,
+      "brier": 0.187467
+    }
+  },
+  "bucket_uploaded": true,
+  "bucket_files_uploaded": 11
+}

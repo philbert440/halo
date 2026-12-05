@@ -25,7 +25,7 @@ CONTEST_ENV_PATH = Path("/home/phil/.config/whitecircle-halo/contest.env")
 LEDGER_PATH = Path("/home/phil/halo-competition/spend_ledger.json")
 LEDGER_LOCK_PATH = Path("/home/phil/halo-competition/spend_ledger.json.lock")
 
-BLOCKED_PROVIDERS = frozenset({"baseten", "mistral", "meta", "openai", "brev"})
+BLOCKED_PROVIDERS = frozenset({"baseten", "mistral", "openai", "brev"})
 
 HF_GPU_RATES_USD_PER_HR: dict[str, float] = {
     "h200": 5.00,
@@ -43,6 +43,14 @@ NEBIUS_PRICING_PER_1M: dict[str, tuple[float, float]] = {
     "zai-org/GLM-5.3-Flash": (0.60, 2.40),
 }
 NEBIUS_FALLBACK_PER_1M = (1.00, 3.00)
+
+META_PRICING_PER_1M: dict[str, tuple[float, float]] = {
+    "muse-spark-1.3": (1.50, 6.00),
+    "muse-spark-1.2": (1.00, 4.00),
+    "muse-spark-1.1": (0.80, 3.20),
+    "muse-ember-1.0": (0.50, 2.00),
+}
+META_FALLBACK_PER_1M = (2.00, 8.00)
 
 
 def load_contest_env(env_path: Path = CONTEST_ENV_PATH) -> dict[str, str]:
@@ -218,18 +226,21 @@ def check_modal_budget(
     return summary
 
 
-def record_nebius_usage(
+def _record_token_provider_usage(
+    provider: str,
+    pricing_map: dict[str, tuple[float, float]],
+    fallback_pricing: tuple[float, float],
     model: str,
     input_tokens: int,
     output_tokens: int,
-    cap_usd: float = 65.0,
+    cap_usd: float,
 ) -> dict[str, Any]:
-    """Record Nebius token usage cleanly under flock and enforce cumulative USD cap."""
-    assert_provider_allowed("nebius")
-    pin, pout = NEBIUS_PRICING_PER_1M.get(model, NEBIUS_FALLBACK_PER_1M)
+    """Record metered token usage under flock and enforce cumulative USD cap."""
+    assert_provider_allowed(provider)
+    pin, pout = pricing_map.get(model, fallback_pricing)
     delta_usd = (max(0, input_tokens) * pin + max(0, output_tokens) * pout) / 1_000_000.0
     with _locked_ledger() as ledger:
-        prev = ledger["providers"].get("nebius", {})
+        prev = ledger["providers"].get(provider, {})
         total_usd = float(prev.get("spent_usd", 0.0)) + delta_usd
         entry = {
             "spent_usd": round(total_usd, 6),
@@ -239,26 +250,68 @@ def record_nebius_usage(
             "output_tokens": int(prev.get("output_tokens", 0)) + max(0, output_tokens),
             "last_model": model,
         }
-        ledger["providers"]["nebius"] = entry
+        ledger["providers"][provider] = entry
     if total_usd > cap_usd:
-        raise RuntimeError(f"NEBIUS_BUDGET_EXCEEDED: spent=${total_usd:.4f} > cap=${cap_usd:.2f}")
+        raise RuntimeError(f"{provider.upper()}_BUDGET_EXCEEDED: spent=${total_usd:.4f} > cap=${cap_usd:.2f}")
     return entry
 
 
-def assert_nebius_budget(cap_usd: float = 65.0, extra_est_usd: float = 0.0) -> dict[str, Any]:
-    """Check tracked Nebius spend before launching a batch."""
-    assert_provider_allowed("nebius")
+def _assert_token_provider_budget(
+    provider: str,
+    cap_usd: float,
+    extra_est_usd: float = 0.0,
+) -> dict[str, Any]:
+    """Check tracked token-provider spend against free-credit cap before a batch."""
+    assert_provider_allowed(provider)
     with _locked_ledger() as ledger:
-        entry = dict(ledger["providers"].get("nebius", {"spent_usd": 0.0, "calls": 0, "input_tokens": 0, "output_tokens": 0}))
+        entry = dict(
+            ledger["providers"].get(
+                provider, {"spent_usd": 0.0, "calls": 0, "input_tokens": 0, "output_tokens": 0}
+            )
+        )
         entry["cap_usd"] = cap_usd
         entry["extra_est_usd"] = round(extra_est_usd, 4)
-        ledger["providers"]["nebius"] = entry
+        ledger["providers"][provider] = entry
     spent = float(entry.get("spent_usd", 0.0))
     if spent + extra_est_usd > cap_usd:
         raise RuntimeError(
-            f"NEBIUS_BUDGET_EXCEEDED: spent=${spent:.4f} + extra=${extra_est_usd:.2f} > cap=${cap_usd:.2f}"
+            f"{provider.upper()}_BUDGET_EXCEEDED: spent=${spent:.4f} + extra=${extra_est_usd:.2f} > cap=${cap_usd:.2f}"
         )
     return entry
+
+
+def record_nebius_usage(
+    model: str,
+    input_tokens: int,
+    output_tokens: int,
+    cap_usd: float = 90.0,
+) -> dict[str, Any]:
+    """Record Nebius token usage cleanly under flock and enforce cumulative USD cap."""
+    return _record_token_provider_usage(
+        "nebius", NEBIUS_PRICING_PER_1M, NEBIUS_FALLBACK_PER_1M, model, input_tokens, output_tokens, cap_usd
+    )
+
+
+def assert_nebius_budget(cap_usd: float = 90.0, extra_est_usd: float = 0.0) -> dict[str, Any]:
+    """Check tracked Nebius spend before launching a batch."""
+    return _assert_token_provider_budget("nebius", cap_usd, extra_est_usd)
+
+
+def record_meta_usage(
+    model: str,
+    input_tokens: int,
+    output_tokens: int,
+    cap_usd: float = 85.0,
+) -> dict[str, Any]:
+    """Record Meta Model API token usage under flock and enforce $85 free-credit cap."""
+    return _record_token_provider_usage(
+        "meta", META_PRICING_PER_1M, META_FALLBACK_PER_1M, model, input_tokens, output_tokens, cap_usd
+    )
+
+
+def assert_meta_budget(cap_usd: float = 85.0, extra_est_usd: float = 0.0) -> dict[str, Any]:
+    """Check tracked Meta Model API spend before launching a batch."""
+    return _assert_token_provider_budget("meta", cap_usd, extra_est_usd)
 
 
 def _http_get_json(url: str, headers: dict[str, str], timeout: int = 20) -> dict[str, Any]:
@@ -378,6 +431,33 @@ def record_whitecircle_calls(n_calls: int, cap_calls: int = 72000) -> dict[str, 
     return entry
 
 
+def check_linkup_budget(cap_used_usd: float = 90.0, baseline_usd: float = 120.0) -> dict[str, Any]:
+    """Query Linkup `/v1/credits/balance` and enforce free-credit burn cap ($90 of $120 live credits)."""
+    assert_provider_allowed("linkup")
+    key = _get_secret("LINKUP_API_KEY")
+    data = _http_get_json(
+        "https://api.linkup.so/v1/credits/balance",
+        headers={"Authorization": f"Bearer {key}"},
+        timeout=20,
+    )
+    balance = float(data.get("balance") or 0.0)
+    used_since_baseline = max(0.0, baseline_usd - balance)
+    effective_cap = cap_used_usd
+    summary = {
+        "balance_usd": round(balance, 4),
+        "baseline_usd": round(baseline_usd, 4),
+        "used_since_baseline_usd": round(used_since_baseline, 4),
+        "effective_cap_usd": round(effective_cap, 2),
+    }
+    with _locked_ledger() as ledger:
+        ledger["providers"]["linkup"] = summary
+    if used_since_baseline > effective_cap or balance < 1.0:
+        raise RuntimeError(
+            f"LINKUP_BUDGET_EXCEEDED: used=${used_since_baseline:.2f} (cap=${effective_cap:.2f}), balance=${balance:.2f}"
+        )
+    return summary
+
+
 def run_self_test() -> dict[str, Any]:
     """Verify blocked-provider refusal and run live non-destructive budget checks."""
     blocked_ok: dict[str, bool] = {}
@@ -394,8 +474,10 @@ def run_self_test() -> dict[str, Any]:
         "huggingface": check_hf_jobs_budget(),
         "modal": check_modal_budget(),
         "nebius": assert_nebius_budget(),
+        "meta": assert_meta_budget(),
         "firecrawl": check_firecrawl_budget(),
         "tavily": check_tavily_budget(),
+        "linkup": check_linkup_budget(),
         "openrouter": check_openrouter_budget(),
         "white_circle": record_whitecircle_calls(0),
         "ledger_path": str(LEDGER_PATH),

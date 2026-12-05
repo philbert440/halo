@@ -1,4 +1,4 @@
-"""Modal B200 Stage 1a SFT + --fp32_norms Merge + Frozen 5k Calibration runner for Track 2 SessionWiki-JEV."""
+"""Modal B200 Stage 1a SFT + --streaming Merge + Frozen 5k Calibration runner for Qwen/Qwen4-35B-A3B."""
 
 from __future__ import annotations
 
@@ -14,32 +14,42 @@ except ImportError:
     modal = None  # type: ignore[assignment]
 
 if modal is not None:
-    app = modal.App("halo-track2-sessionwiki-s1a-b200")
-    image = (
-        modal.Image.from_registry("public.ecr.aws/whitecircle/halo:blackwell-1.3.0")
-        .entrypoint([])
-        .env(
-            {
-                "PYTHONPATH": "/workspace",
-                "CUDA_DEVICE_MAX_CONNECTIONS": "1",
-                "PYTORCH_CUDA_ALLOC_CONF": "expandable_segments:True",
-                "HALO_FLA_L2NORM_FIXED_NB": "1",
-                "HF_HOME": "/mnt/halo/hf",
-                "HF_DATASETS_CACHE": "/mnt/halo/hf/datasets",
-                "TRITON_CACHE_DIR": "/tmp/triton_cache",
-                "TORCHINDUCTOR_CACHE_DIR": "/tmp/torchinductor_cache",
-                "FLASH_ATTENTION_CUTE_DSL_CACHE_DIR": "/tmp/fa4_cute_cache",
-                "TMPDIR": "/tmp",
-            }
+    if len(Path(__file__).resolve().parents) > 2:
+        _repo_root = Path(__file__).resolve().parents[2]
+        if str(_repo_root) not in sys.path:
+            sys.path.insert(0, str(_repo_root))
+        from projects.sessionwiki_jev.modal_qwen4_common import (
+            QWEN4_HOST_MEMORY_MIB,
+            QWEN4_LORA_REGEX,
+            QWEN4_MODEL_ID,
+            VERBALIZER_EXPECTED_SHA256,
+            build_qwen4_halo_image,
         )
-    )
+    else:
+        from modal_qwen4_common import (  # type: ignore[import-not-found]
+            QWEN4_HOST_MEMORY_MIB,
+            QWEN4_LORA_REGEX,
+            QWEN4_MODEL_ID,
+            VERBALIZER_EXPECTED_SHA256,
+            build_qwen4_halo_image,
+        )
+
+    app = modal.App("halo-track2-sessionwiki-q4-s1a-b200")
+    image = build_qwen4_halo_image(modal)
     volume = modal.Volume.from_name("halo-runs", create_if_missing=True, version=2)
 else:
+    QWEN4_MODEL_ID = "Qwen/Qwen4-35B-A3B"
+    QWEN4_HOST_MEMORY_MIB = 196608
+    QWEN4_LORA_REGEX = ""
+    VERBALIZER_EXPECTED_SHA256 = "2a5d8ab7fa5c4395c1c40b8d46dc5edd698322e3205b8eadc9631cef42e29b07"
+
     class _StubApp:
         def function(self, *a, **kw):
             return lambda fn: fn
+
         def local_entrypoint(self, *a, **kw):
             return lambda fn: fn
+
     app = _StubApp()
     image = None
     volume = None
@@ -48,7 +58,7 @@ else:
 @app.function(
     image=image,
     gpu="B200",
-    memory=131072,
+    memory=QWEN4_HOST_MEMORY_MIB,
     volumes=({"/mnt/halo": volume} if volume is not None else {}),
     secrets=([modal.Secret.from_name("huggingface-secret")] if modal is not None else {}),
     timeout=14400,
@@ -61,12 +71,14 @@ def run_stage1a_b200(
     out_rel: str,
     verbalizer_json_str: str,
     fit_cal_src: str,
-    bucket_dataset_path: str = "buckets/philbert440/halo-runs/track2_baked_qwen36/data_qwen36_35b_a3b_s1a",
+    bucket_dataset_path: str = "buckets/philbert440/halo-runs/track2_baked_qwen4/data_qwen4_35b_a3b_s1a",
     bucket_id: str = "philbert440/halo-runs",
-    max_steps_override: int = 0,
+    max_steps_override: int = 380,
     smoke_only: bool = False,
     merge_mode: str = "streaming",
     trust_remote_code: bool = False,
+    grad_accum: int = 8,
+    learning_rate: float = 1.0e-4,
 ) -> dict:
     import gc
     import math
@@ -89,6 +101,7 @@ def run_stage1a_b200(
     from halo.checkpoint.tools.adapter_merge import _load_adapter
     from halo.distributed.parallelism_config import ParallelismConfig
     from halo.model_loading.parallel.loader import load_distributed_model
+    from halo.model_loading.tokenizer_setup import load_auto_tokenizer
 
     assert merge_mode in ("streaming", "fp32_norms"), f"Unsupported merge_mode: {merge_mode}"
 
@@ -152,11 +165,13 @@ def run_stage1a_b200(
             parallelism_config=pc,
             dtype=torch.bfloat16,
             trust_remote_code=trust_remote_code,
-            attn_implementation="flash_attention_2",
+            attn_implementation="sdpa",
             use_liger_kernel=False,
         )
-        t.pad_token = "<|endoftext|>"
-        t.eos_token = "<|im_end|>"
+        if t.pad_token_id is None:
+            t.pad_token = "<|endoftext|>"
+        if t.eos_token_id is None:
+            t.eos_token = "<|im_end|>"
         t.padding_side = "right"
         if next(m.parameters()).device.type != "cuda":
             m = m.to("cuda")
@@ -191,32 +206,21 @@ def run_stage1a_b200(
             "mean_out_of_slot_mass": round(float(np.mean(oomass)), 6),
         }
 
-    # Discover linear modules (attention + linear_attn ONLY; zero .mlp./.experts./shared_expert/vision) & score Base canary
+    # Strict Qwen4 LoRA targets (attention + GatedDeltaNet ONLY; zero .mlp./.experts./shared_expert/.ple./indexer/vision)
     base_model, tok = _load_model(model_id)
-    attn_names = sorted({
-        n.split(".")[-1]
-        for n, mod in base_model.named_modules()
-        if isinstance(mod, torch.nn.Linear)
-        and (".self_attn." in n or ".linear_attn." in n)
-        and ("language_model.layers." in n or "model.layers." in n)
-        and ".mlp." not in n
-        and ".experts." not in n
-        and "visual" not in n
-        and "vision" not in n
-    })
-    assert attn_names, "No attention / linear_attn leaf names discovered"
-    lora_regex = rf".*(?:language_model|model)\.layers\.\d+\.(?:self_attn|linear_attn)\.(?:{'|'.join(attn_names)})$"
+    lora_regex = QWEN4_LORA_REGEX
     rx = re.compile(lora_regex)
     matched_names = [
         n for n, mod in base_model.named_modules()
         if isinstance(mod, torch.nn.Linear) and rx.match(n)
     ]
-    assert matched_names, f"lora_regex matched 0 Linear modules: {lora_regex}"
+    assert len(matched_names) == 190, f"Expected 190 Linear targets, got {len(matched_names)}: {matched_names[:8]}"
     assert any(".self_attn." in n for n in matched_names), "lora_regex matched no self_attn modules"
     assert any(".linear_attn." in n for n in matched_names), "lora_regex matched no linear_attn modules"
-    assert not any(".mlp." in n or ".shared_expert." in n or ".experts." in n for n in matched_names), "lora_regex matched MLP/expert modules"
-    assert not any("visual" in n or "vision" in n for n in matched_names), "lora_regex matched vision modules"
-    print(f"[stage1a] Matched {len(matched_names)} Linear targets; regex={lora_regex}", flush=True)
+    assert not any(
+        bad in n for n in matched_names for bad in (".mlp.", ".shared_expert.", ".experts.", ".ple.", "indexer", "visual", "vision")
+    ), "lora_regex matched forbidden modules"
+    print(f"[stage1a-q4] Matched {len(matched_names)} Linear targets; regex={lora_regex}", flush=True)
 
     base_logits, base_metrics = _score_canary(base_model, tok)
     del base_model
@@ -225,20 +229,20 @@ def run_stage1a_b200(
 
     ds_obj = load_from_disk(str(ds_path))
     n_train = len(ds_obj["train"])
-    grad_accum = 16
-    raw_steps = max(50, math.ceil(n_train / grad_accum))
-    full_steps = int(max_steps_override) if max_steps_override > 0 else int(math.ceil(raw_steps / 50.0) * 50)
-    warmup_steps = min(16, max(1, full_steps // 4))
-    save_steps = min(50, full_steps)
-    eval_steps = min(50, full_steps)
+    raw_steps = max(50, math.ceil(n_train / max(1, grad_accum)))
+    full_steps = int(max_steps_override) if max_steps_override > 0 else int(min(400, math.ceil(raw_steps / 50.0) * 50))
+    warmup_steps = min(16, max(1, full_steps // 10))
+    save_steps = min(100, full_steps)
+    eval_steps = min(100, full_steps)
 
     sft_out = work_dir / "sft_out"
     sft_yaml = work_dir / "sft.yaml"
+    # Note: text_only_model=false, attn_implementation=sdpa, eos_token intentionally UNSET for Qwen4 HostNGramTable
     sft_yaml.write_text(
         f"""model_name_or_path: {model_id}
-attn_implementation: flash_attention_2
+text_only_model: false
+attn_implementation: sdpa
 pad_token: "<|endoftext|>"
-eos_token: "<|im_end|>"
 moe_balancing: none
 use_peft: true
 lora_r: 32
@@ -249,12 +253,14 @@ dataset: {ds_path}
 train_on_completions_only: false
 packing: true
 max_length: 8192
+liger_kernel_config:
+  fused_linear_cross_entropy: true
 per_device_train_batch_size: 1
 per_device_eval_batch_size: 1
 gradient_accumulation_steps: {grad_accum}
 max_steps: {full_steps}
 warmup_steps: {warmup_steps}
-learning_rate: 8.0e-05
+learning_rate: {learning_rate}
 lr_scheduler_type: cosine
 save_strategy: steps
 save_steps: {save_steps}
@@ -358,7 +364,7 @@ dataloader_num_workers: 2
     if m_proc.returncode != 0:
         raise RuntimeError(f"merge_peft_adapters.py ({merge_flag}) failed rc={m_proc.returncode}")
     if not (merged_local / "tokenizer.json").exists() and not (merged_local / "tiktoken.model").exists():
-        AutoTokenizer.from_pretrained(model_id, trust_remote_code=trust_remote_code).save_pretrained(str(merged_local))
+        load_auto_tokenizer(model_id, trust_remote_code=trust_remote_code).save_pretrained(str(merged_local))
 
     disk_m, tok_d = _load_model(str(merged_local))
     disk_logits, disk_metrics = _score_canary(disk_m, tok_d)
@@ -495,22 +501,24 @@ dataloader_num_workers: 2
 
 @app.local_entrypoint()
 def main(
-    model_id: str = "Qwen/Qwen3.6-35B-A3B",
-    dataset_rel: str = "track2_baked_qwen36/data_qwen36_35b_a3b_s1a",
-    bucket_dataset_path: str = "buckets/philbert440/halo-runs/track2_baked_qwen36/data_qwen36_35b_a3b_s1a",
+    model_id: str = QWEN4_MODEL_ID,
+    dataset_rel: str = "track2_baked_qwen4/data_qwen4_35b_a3b_s1a",
+    bucket_dataset_path: str = "buckets/philbert440/halo-runs/track2_baked_qwen4/data_qwen4_35b_a3b_s1a",
     cal_rel: str = "track2_raw_s1a/cal_qwen_5k.jsonl",
     canary_rel: str = "track2_raw_s1a/canary_qwen_200.jsonl",
-    out_rel: str = "track2_s1a_qwen36",
-    max_steps_override: int = 0,
+    out_rel: str = "track2_s1a_qwen4",
+    max_steps_override: int = 380,
     smoke_only: bool = False,
     merge_mode: str = "streaming",
     trust_remote_code: bool = False,
+    grad_accum: int = 8,
+    learning_rate: float = 1.0e-4,
 ) -> None:
     repo_root = Path(__file__).resolve().parents[2]
     sys.path.insert(0, str(repo_root))
     from projects.common.budget_guard import check_modal_budget
 
-    check_modal_budget(extra_est_usd=(2.0 if smoke_only else 22.0), require_zero_billed=True)
+    check_modal_budget(extra_est_usd=(2.0 if smoke_only else 10.0), require_zero_billed=True)
 
     verb_str = (repo_root / "projects" / "sessionwiki_jev" / "verbalizer.json").read_text(encoding="utf-8")
     fit_cal_src = (repo_root / "projects" / "common" / "fit_jev_calibration.py").read_text(encoding="utf-8")
@@ -527,8 +535,10 @@ def main(
         smoke_only=smoke_only,
         merge_mode=merge_mode,
         trust_remote_code=trust_remote_code,
+        grad_accum=grad_accum,
+        learning_rate=learning_rate,
     )
     check_modal_budget(extra_est_usd=0.0, require_zero_billed=True)
-    rep_name = "smoke_qwen36_report.json" if smoke_only else "stage1a_qwen36_report.json"
+    rep_name = "smoke_qwen4_report.json" if smoke_only else "stage1a_qwen4_report.json"
     (repo_root / "projects" / "sessionwiki_jev" / rep_name).write_text(json.dumps(report, indent=2), encoding="utf-8")
     print(json.dumps(report, indent=2))

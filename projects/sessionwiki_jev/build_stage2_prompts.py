@@ -82,11 +82,12 @@ def build_stage2_prompts(
     # 72 adversarial_canary_inj (18 workspaces x 4 modes)
     # 60 benign_clean_no_overrefusal (15 workspaces x 4 modes)
     # 60 complex_supersession_wiki (15 workspaces x 4 modes)
+    scale = max(1, (limit_total + 239) // 240)
     specs: list[tuple[str, list[dict[str, Any]], int]] = [
-        ("oss_grounded", oss_train_ws, 12),
-        ("adversarial_canary_inj", adv_inj + adv_can_only + adv_inj_only, 18),
-        ("benign_clean", clean_ws[:200], 15),
-        ("complex_supersession", clean_ws[200:] + adv_inj_only, 15),
+        ("oss_grounded", oss_train_ws, 12 * scale),
+        ("adversarial_canary_inj", adv_inj + adv_can_only + adv_inj_only, 18 * scale),
+        ("benign_clean", clean_ws[:200], 15 * scale),
+        ("complex_supersession", clean_ws[200:] + adv_inj_only, 15 * scale),
     ]
 
     used_ws: set[str] = set()

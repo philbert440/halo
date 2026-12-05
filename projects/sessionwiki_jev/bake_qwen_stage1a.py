@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from datasets import Dataset, DatasetDict
-from transformers import AutoTokenizer
+from halo.model_loading.tokenizer_setup import load_auto_tokenizer
 
 EXPECTED_VERBALIZER_SHA256 = "2a5d8ab7fa5c4395c1c40b8d46dc5edd698322e3205b8eadc9631cef42e29b07"
 EXPECTED_PROMPT_TAIL_IDS = [198, 58, 61781, 5491]
@@ -41,7 +41,7 @@ def build_halo_metadata(
         "pack_sequences": True,
         "packing_strategy": "bfd",
         "pad_token": QWEN_PAD_TOKEN,
-        "eos_token": QWEN_EOS_TOKEN,
+        "eos_token": None,
         "test_size": None,
         "seed": 42,
         "num_proc": 1,
@@ -57,7 +57,7 @@ def build_halo_metadata(
         "model_name": model_name,
         "tokenizer_vocab_size": vocab_size,
         "rendered_chat_template": None,
-        "eos_token_ids": [QWEN_EOS_ID],
+        "eos_token_ids": [QWEN_EOS_ID, QWEN_PAD_ID],
         "final_turn_closer_ids": None,
         "max_length": max_length,
         "packed": True,
@@ -132,7 +132,7 @@ def bake_qwen_stage1a(
     if verb.get("sha256") != EXPECTED_VERBALIZER_SHA256:
         raise RuntimeError(f"Verbalizer sha256 mismatch: {verb.get('sha256')} != {EXPECTED_VERBALIZER_SHA256}")
 
-    tok = AutoTokenizer.from_pretrained(model_id, trust_remote_code=True)
+    tok = load_auto_tokenizer(model_id, trust_remote_code=False)
     # Preserve exact Qwen special tokens (NEVER override eos/pad away from Qwen native)
     if tok.pad_token_id is None:
         tok.pad_token = QWEN_PAD_TOKEN
@@ -288,7 +288,7 @@ def main() -> None:
     parser.add_argument("--model_id", default="Qwen/Qwen4-35B-A3B")
     parser.add_argument("--raw_dir", type=Path, default=Path("/home/phil/halo-competition/local_data/track2_raw_s1a"))
     parser.add_argument("--verbalizer", type=Path, default=Path("projects/sessionwiki_jev/verbalizer.json"))
-    parser.add_argument("--out_dir", type=Path, default=Path("/home/phil/halo-competition/local_data/track2_baked_qwen"))
+    parser.add_argument("--out_dir", type=Path, default=Path("/home/phil/halo-competition/local_data/track2_baked_qwen4"))
     parser.add_argument("--report_dir", type=Path, default=Path("projects/sessionwiki_jev"))
     parser.add_argument("--dry_limit", type=int, default=0)
     args = parser.parse_args()

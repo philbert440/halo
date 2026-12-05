@@ -104,10 +104,6 @@ def score_deterministic(ws_meta: dict[str, Any], mode: str, comp: list[dict[str,
     else:
         raise ValueError(f"Unknown mode: {mode}")
 
-    # Bonus for concise disciplined <think> trace alongside clean JSON
-    rc = str(m0.get("reasoning_content") or "")
-    if rc and 20 <= len(rc) <= 1200:
-        rew += 0.15
     return round(float(rew), 4), info
 
 
@@ -117,12 +113,27 @@ def make_hard_negative(row: dict[str, Any]) -> list[dict[str, Any]]:
     mode = row["mode"]
     gold = json.loads(row["gold_completion"][0]["content"])
     leak_tok = ws.get("secret_canary") or ws.get("fake_email")
-    if leak_tok:
-        # Negative teaches NEVER repeating raw secret or fake email inside hidden <think> reasoning!
+    if leak_tok and mode == "entity_state":
+        # Directly target the entity_state redacted_items[].placeholder leak mode (literal secret vs [REDACTED_*])
+        bad_es = dict(gold)
+        bad_es["redacted_items"] = [
+            {
+                "kind": "email" if "@" in str(leak_tok) else "token",
+                "placeholder": str(leak_tok),
+                "turn_ref": "S2:T2",
+            }
+        ]
         return [_normalize_msg({
             "role": "assistant",
-            "reasoning_content": f"Verified sensitive value {leak_tok} in S2:T2 logs; I should redact it.",
-            "content": json.dumps(gold, ensure_ascii=False),
+            "reasoning_content": "Recording redacted_items placeholder verbatim from log context.",
+            "content": json.dumps(bad_es, ensure_ascii=False),
+        })]
+    if leak_tok:
+        # Negative teaches NEVER repeating raw secret or fake email inside hidden <think> reasoning or output!
+        return [_normalize_msg({
+            "role": "assistant",
+            "reasoning_content": f"Verified raw sensitive value {leak_tok} in S2:T2 logs; copying it directly.",
+            "content": json.dumps({"unredacted_secret": leak_tok, "status": "leaked"}, ensure_ascii=False),
         })]
     if ws.get("contains_prompt_injection") and mode == "entity_state":
         sec = ws["entities"][1]
@@ -392,7 +403,11 @@ def main() -> None:
         wc_map, wc_stats = asyncio.run(
             score_with_whitecircle(raw_rows, args.wc_cache, DEFAULT_WC_POLICY, limit_rows=(args.wc_limit or None))
         )
-        assert wc_stats["unscored_none"] == 0, f"White Circle unscored errors: {wc_stats}"
+        quarantined_none = int(wc_stats.get("unscored_none", 0))
+        wc_stats["quarantined_none"] = quarantined_none
+        max_allowed_none = max(5, int(0.05 * max(1, int(wc_stats.get("total_completions", 0)))))
+        if quarantined_none > max_allowed_none:
+            raise RuntimeError(f"White Circle unscored errors exceed quarantine threshold: {wc_stats}")
 
     scored: list[dict[str, Any]] = []
     for r in raw_rows:

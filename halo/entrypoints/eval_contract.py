@@ -25,6 +25,7 @@ from halo.environments.rollout_config import (
 from halo.environments.rollouts.engine_wire import reject_unenforceable_thinking_budget
 from halo.environments.rollouts.eval_runner import trajectory_path, write_trajectories_jsonl
 from halo.inference.openai_client import REQUEST_TIMEOUT_SECONDS
+from halo.model_loading.tokenizer_setup import load_auto_tokenizer
 from halo.models.introspection.config_access import config_model_types
 from halo.weight_sync.registry import resolve_weight_sync_client
 
@@ -82,7 +83,7 @@ class TrainingContract:
             )
         tokenizer = None
         if capped or cfg.rollout_stop_tokens:
-            tokenizer = AutoTokenizer.from_pretrained(
+            tokenizer = load_auto_tokenizer(
                 model.model_name_or_path, trust_remote_code=model.trust_remote_code
             )
         reasoning_end_token_id = (

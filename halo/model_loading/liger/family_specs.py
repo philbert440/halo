@@ -229,9 +229,9 @@ LIGER_FAMILY_SPECS: tuple[LigerFamilySpec, ...] = (
     # cannot express, and its rotary is interleaved mrope. The multimodal wrapper resolves through
     # `text_config` and keeps its own head.
     LigerFamilySpec(
-        model_types=("qwen4_exp_text",),
+        model_types=("qwen4_exp_text", "qwen4_moe_text"),
         modeling_module="transformers.models.qwen4_exp.modeling_qwen4_exp",
-        causal_lm=("Qwen4ExpForCausalLM",),
+        causal_lm=("Qwen4ExpForCausalLM", "Qwen4MoeForCausalLM"),
         router_aux_loss_in_head=True,
     ),
     # Qwen3 MoE: upstream owns every role but the norms, which take torch's fused kernel in the llama mode

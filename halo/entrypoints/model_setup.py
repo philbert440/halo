@@ -38,6 +38,7 @@ from halo.model_loading.parallel.peft_setup import configure_adapter_training
 from halo.model_loading.tokenizer_setup import (
     adopt_tokenizer_chat_template,
     configure_run_tokenizer,
+    load_auto_tokenizer,
     reject_dropped_chat_template,
 )
 from halo.models.attention.gpt_oss_sinks import SinksPolicy
@@ -399,15 +400,25 @@ def load_vlm_processor(model_config: ModelArguments, *, required: bool = True):
         # different hub phases and save different processing classes.
         if not rank_consensus(shipped).any_ok:
             return None
-    return hub_metadata_main_first(
-        "vlm_processor",
-        lambda local_files_only: AutoProcessor.from_pretrained(
-            model_path,
-            trust_remote_code=model_config.trust_remote_code,
-            revision=revision,
-            local_files_only=local_files_only,
-        ),
-    )
+    def _load_proc(local_files_only: bool):
+        try:
+            return AutoProcessor.from_pretrained(
+                model_path,
+                trust_remote_code=model_config.trust_remote_code,
+                revision=revision,
+                local_files_only=local_files_only,
+            )
+        except (OSError, ValueError, ImportError, KeyError) as exc:
+            if required:
+                raise
+            if is_global_main_process():
+                logger.info(
+                    f"Optional VLM processor at {model_path} could not load ({type(exc).__name__}: {exc}); "
+                    f"falling back to tokenizer."
+                )
+            return None
+
+    return hub_metadata_main_first("vlm_processor", _load_proc)
 
 
 def _load_vlm_model_and_processor(
@@ -429,7 +440,7 @@ def _load_vlm_model_and_processor(
         if hasattr(processor, "tokenizer")
         else hub_metadata_main_first(
             "vlm_tokenizer",
-            lambda local_files_only: AutoTokenizer.from_pretrained(
+            lambda local_files_only: load_auto_tokenizer(
                 model_config.model_name_or_path,
                 trust_remote_code=model_config.trust_remote_code,
                 revision=model_config.model_revision,

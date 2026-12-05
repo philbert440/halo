@@ -17,6 +17,7 @@ from transformers.models.auto.modeling_auto import (
     MODEL_FOR_IMAGE_TEXT_TO_TEXT_MAPPING_NAMES,
 )
 
+import halo.models.upstream.qwen4_moe_compat  # noqa: F401  registers qwen4_moe on 5.24 before Auto* resolves
 import halo.models.upstream.seq_cls_heads  # noqa: F401  registers the heads before any Auto* class resolves
 from halo.checkpoint.model_card import HUB_TAGS
 from halo.model_loading.checkpoint_coverage import from_pretrained_verified, reject_adapter_directory
@@ -203,7 +204,7 @@ def apply_family_patches(model_config, attn_implementation: str | None) -> str |
         apply_nemotron_h_patches()
     # Else the 95 GiB n-gram table is a trainable parameter every wrap, cast, optimizer and save would carry, every
     # sparse layer reads a [T, T] mask, and packed documents leak through the per-layer embedding.
-    if model_type_matches(model_config, "qwen4_exp"):
+    if model_type_matches(model_config, "qwen4_exp", "qwen4_moe"):
         apply_qwen4_exp_patches(model_config)
     # Else the DSA layers run stock SDPA over their [T, T] mask: mem-efficient on Blackwell, whose backward grows to most
     # of a long step, and cuDNN on Hopper (mem-efficient under the guard above).

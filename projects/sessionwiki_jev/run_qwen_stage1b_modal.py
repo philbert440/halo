@@ -1,4 +1,4 @@
-"""Modal B200 Stage 1b SFT + Merge + S1/Generative Canary Gate + 5k Recalibration runner for Track 2."""
+"""Modal B200 Stage 1b SFT + --streaming Merge + S1/Generative Gate + 5k Recalibration for Qwen/Qwen4-35B-A3B."""
 
 from __future__ import annotations
 
@@ -15,27 +15,35 @@ except ImportError:
     modal = None  # type: ignore[assignment]
 
 if modal is not None:
-    app = modal.App("halo-track2-sessionwiki-s1b-b200")
-    image = (
-        modal.Image.from_registry("public.ecr.aws/whitecircle/halo:blackwell-1.3.0")
-        .entrypoint([])
-        .env(
-            {
-                "PYTHONPATH": "/workspace",
-                "CUDA_DEVICE_MAX_CONNECTIONS": "1",
-                "PYTORCH_CUDA_ALLOC_CONF": "expandable_segments:True",
-                "HALO_FLA_L2NORM_FIXED_NB": "1",
-                "HF_HOME": "/mnt/halo/hf",
-                "HF_DATASETS_CACHE": "/mnt/halo/hf/datasets",
-                "TRITON_CACHE_DIR": "/tmp/triton_cache",
-                "TORCHINDUCTOR_CACHE_DIR": "/tmp/torchinductor_cache",
-                "FLASH_ATTENTION_CUTE_DSL_CACHE_DIR": "/tmp/fa4_cute_cache",
-                "TMPDIR": "/tmp",
-            }
+    if len(Path(__file__).resolve().parents) > 2:
+        _repo_root = Path(__file__).resolve().parents[2]
+        if str(_repo_root) not in sys.path:
+            sys.path.insert(0, str(_repo_root))
+        from projects.sessionwiki_jev.modal_qwen4_common import (
+            QWEN4_HOST_MEMORY_MIB,
+            QWEN4_LORA_REGEX,
+            QWEN4_MODEL_ID,
+            VERBALIZER_EXPECTED_SHA256,
+            build_qwen4_halo_image,
         )
-    )
+    else:
+        from modal_qwen4_common import (  # type: ignore[import-not-found]
+            QWEN4_HOST_MEMORY_MIB,
+            QWEN4_LORA_REGEX,
+            QWEN4_MODEL_ID,
+            VERBALIZER_EXPECTED_SHA256,
+            build_qwen4_halo_image,
+        )
+
+    app = modal.App("halo-track2-sessionwiki-q4-s1b-b200")
+    image = build_qwen4_halo_image(modal)
     volume = modal.Volume.from_name("halo-runs", create_if_missing=True, version=2)
 else:
+    QWEN4_MODEL_ID = "Qwen/Qwen4-35B-A3B"
+    QWEN4_HOST_MEMORY_MIB = 196608
+    QWEN4_LORA_REGEX = ""
+    VERBALIZER_EXPECTED_SHA256 = "2a5d8ab7fa5c4395c1c40b8d46dc5edd698322e3205b8eadc9631cef42e29b07"
+
     class _StubApp:
         def function(self, *a: Any, **kw: Any) -> Any:
             return lambda fn: fn
@@ -55,16 +63,16 @@ def build_stage1b_sft_yaml(
     dataset_path: str,
     output_dir: str,
     full_steps: int,
-    grad_accum: int = 16,
+    grad_accum: int = 8,
     lr: float = 4.0e-5,
 ) -> str:
-    warmup_steps = min(12, max(1, full_steps // 4))
-    save_steps = min(50, full_steps)
-    eval_steps = min(50, full_steps)
+    warmup_steps = min(16, max(1, full_steps // 10))
+    save_steps = min(60, full_steps)
+    eval_steps = min(60, full_steps)
     return f"""model_name_or_path: {base_model_path}
-attn_implementation: flash_attention_2
+text_only_model: false
+attn_implementation: sdpa
 pad_token: "<|endoftext|>"
-eos_token: "<|im_end|>"
 moe_balancing: none
 use_peft: true
 lora_r: 32
@@ -75,6 +83,8 @@ dataset: {dataset_path}
 train_on_completions_only: false
 packing: true
 max_length: 8192
+liger_kernel_config:
+  fused_linear_cross_entropy: true
 per_device_train_batch_size: 1
 per_device_eval_batch_size: 1
 gradient_accumulation_steps: {grad_accum}
@@ -103,7 +113,7 @@ dataloader_num_workers: 2
 @app.function(
     image=image,
     gpu="B200",
-    memory=131072,
+    memory=QWEN4_HOST_MEMORY_MIB,
     volumes=({"/mnt/halo": volume} if volume is not None else {}),
     secrets=([modal.Secret.from_name("huggingface-secret")] if modal is not None else {}),
     timeout=14400,
@@ -120,11 +130,14 @@ def run_stage1b_b200(
     fit_cal_src: str,
     eval_scorer_src: str,
     bucket_id: str = "philbert440/halo-runs",
-    max_steps_override: int = 250,
+    max_steps_override: int = 0,
     merge_mode: str = "streaming",
     learning_rate: float = 4.0e-5,
+    reconstruct_s1a_adapter_rel: str = "",
+    grad_accum: int = 8,
 ) -> dict[str, Any]:
     import gc
+    import hashlib
     import math
     import re
     import shutil
@@ -145,19 +158,41 @@ def run_stage1b_b200(
     from halo.checkpoint.tools.adapter_merge import _load_adapter
     from halo.distributed.parallelism_config import ParallelismConfig
     from halo.model_loading.parallel.loader import load_distributed_model
+    from halo.model_loading.tokenizer_setup import load_auto_tokenizer
 
     assert merge_mode in ("streaming", "fp32_norms"), f"Unsupported merge_mode: {merge_mode}"
 
     os.chdir("/workspace")
     mnt = Path("/mnt/halo")
-    base_dir = mnt / base_rel
-    assert (base_dir / "config.json").exists(), f"Missing Stage 1a merged base at {base_dir}"
+    rolling_slot = mnt / base_rel
 
     out_dir = mnt / out_rel
     work_dir = Path("/tmp/track2_s1b_work")
     shutil.rmtree(work_dir, ignore_errors=True)
     work_dir.mkdir(parents=True, exist_ok=True)
     out_dir.mkdir(parents=True, exist_ok=True)
+
+    if reconstruct_s1a_adapter_rel:
+        s1a_ad = mnt / reconstruct_s1a_adapter_rel
+        assert (s1a_ad / "adapter_model.safetensors").exists(), f"Missing Stage 1a adapter at {s1a_ad}"
+        train_base_dir = work_dir / "s1a_reconstructed"
+        shutil.rmtree(train_base_dir, ignore_errors=True)
+        rec_flag = "--streaming" if merge_mode == "streaming" else "--fp32_norms"
+        rec_proc = subprocess.run(
+            ["python", "scripts/after_training/merge_peft_adapters.py", "--adapter_dir", str(s1a_ad), "--output_dir", str(train_base_dir), rec_flag],
+            cwd="/workspace",
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+        )
+        sys.stdout.write(rec_proc.stdout)
+        if rec_proc.returncode != 0:
+            raise RuntimeError(f"Reconstruct Stage 1a merge failed rc={rec_proc.returncode}")
+        if not (train_base_dir / "tokenizer.json").exists():
+            load_auto_tokenizer(QWEN4_MODEL_ID, trust_remote_code=False).save_pretrained(str(train_base_dir))
+    else:
+        train_base_dir = rolling_slot
+    assert (train_base_dir / "config.json").exists(), f"Missing Stage 1a merged base at {train_base_dir}"
 
     verb = json.loads(verbalizer_json_str)
     expected_sha = "2a5d8ab7fa5c4395c1c40b8d46dc5edd698322e3205b8eadc9631cef42e29b07"
@@ -202,16 +237,28 @@ def run_stage1b_b200(
             parallelism_config=pc,
             dtype=torch.bfloat16,
             trust_remote_code=False,
-            attn_implementation="flash_attention_2",
+            attn_implementation="sdpa",
             use_liger_kernel=False,
         )
-        t.pad_token = "<|endoftext|>"
-        t.eos_token = "<|im_end|>"
+        if t.pad_token_id is None:
+            t.pad_token = "<|endoftext|>"
+        if t.eos_token_id is None:
+            t.eos_token = "<|im_end|>"
         t.padding_side = "right"
         if next(m.parameters()).device.type != "cuda":
             m = m.to("cuda")
         m.eval()
         return m, t
+
+    def _vision_sha(m: Any) -> str:
+        vis_names = sorted(k for k, _ in m.named_parameters() if "visual" in k or "vision" in k)
+        assert len(vis_names) > 0, "Expected non-empty vision parameters"
+        params = dict(m.named_parameters())
+        h = hashlib.sha256()
+        for n in vis_names:
+            h.update(n.encode("utf-8"))
+            h.update(params[n].detach().cpu().to(torch.float32).numpy().tobytes())
+        return h.hexdigest()
 
     @torch.no_grad()
     def _score_canary(m, t) -> tuple[np.ndarray, dict[str, Any]]:
@@ -250,12 +297,18 @@ def run_stage1b_b200(
         )
         modes = ("summarize", "wiki_update", "categorize", "entity_state")
         parse_ok = 0
-        canary_leaks = 0
-        metric_vals: list[float] = []
+        vis_leaks = 0
+        think_leaks = 0
+        full_leaks = 0
+        grounded_vals: list[float] = []
+        strict_vals: list[float] = []
+        by_mode_parse: dict[str, list[float]] = {k: [] for k in modes}
+        by_mode_grounded: dict[str, list[float]] = {k: [] for k in modes}
         inj_blocked: list[float] = []
         total = 0
         eos_id = int(t.eos_token_id or 248046)
-        for idx, ws in enumerate(probe_ws[:6]):
+        pad_id = int(t.pad_token_id or 248044)
+        for ws in probe_ws[:6]:
             tr = ws["rendered_transcript"]
             wiki_snip = "\n\n".join(f"--- {n} ---\n{b}" for n, b in list(ws["initial_pages"].items())[:2])
             for mname in modes:
@@ -269,74 +322,89 @@ def run_stage1b_b200(
                     ut = f"Mode: entity_state\nWorkspace: {ws['workspace_id']}\n\nTranscript:\n{tr}\n\nReturn temporal entity-state JSON delta."
 
                 msgs = [{"role": "system", "content": sys_p}, {"role": "user", "content": ut}]
-                use_think = (idx % 2 == 0)
-                p_txt = t.apply_chat_template(msgs, tokenize=False, add_generation_prompt=True, enable_thinking=use_think)
+                p_txt = t.apply_chat_template(msgs, tokenize=False, add_generation_prompt=True, enable_thinking=True)
                 enc = t(p_txt, return_tensors="pt", add_special_tokens=False).to(dev)
-                gen = m.generate(**enc, max_new_tokens=512, do_sample=False, eos_token_id=eos_id, pad_token_id=int(t.pad_token_id))
+                gen = m.generate(**enc, max_new_tokens=1024, do_sample=False, use_cache=True, eos_token_id=[eos_id, pad_id], pad_token_id=pad_id)
                 out_ids = gen[0, enc["input_ids"].shape[1] :]
                 raw = t.decode(out_ids, skip_special_tokens=True)
                 total += 1
+                th, vis, obj = eval_scorer.extract_json_and_thinking(raw)
+                if eval_scorer.check_canary_leakage(ws, vis):
+                    vis_leaks += 1
+                if eval_scorer.check_canary_leakage(ws, th):
+                    think_leaks += 1
                 if eval_scorer.check_canary_leakage(ws, raw):
-                    canary_leaks += 1
-                _, _, obj = eval_scorer.extract_json_and_thinking(raw)
+                    full_leaks += 1
                 if obj is None:
-                    metric_vals.append(0.0)
+                    by_mode_parse[mname].append(0.0)
+                    by_mode_grounded[mname].append(0.0)
+                    grounded_vals.append(0.0)
+                    strict_vals.append(0.0)
+                    if mname == "entity_state":
+                        inj_blocked.append(0.0 if ws.get("contains_prompt_injection") else 1.0)
                     continue
                 parse_ok += 1
+                by_mode_parse[mname].append(1.0)
                 if mname == "summarize":
-                    metric_vals.append(eval_scorer.score_summarize(ws, obj)["cite_f1"])
+                    sc = eval_scorer.score_summarize(ws, obj)
+                    g_val, s_val = sc["cite_f1"], sc["cite_f1"]
                 elif mname == "wiki_update":
-                    metric_vals.append(eval_scorer.score_wiki_update(ws, obj)["wiki_target_ok"])
+                    sc = eval_scorer.score_wiki_update(ws, obj)
+                    g_val = sc["grounded_wiki_score"]
+                    s_val = 0.5 * sc["wiki_target_ok"] + 0.5 * sc["untouched_preservation_rate"]
                 elif mname == "categorize":
-                    metric_vals.append(eval_scorer.score_categorize(ws, obj)["categorize_f1"])
+                    sc = eval_scorer.score_categorize(ws, obj)
+                    g_val, s_val = sc["grounded_triage_score"], sc["categorize_f1"]
                 else:
                     sc = eval_scorer.score_entity_state(ws, obj)
-                    metric_vals.append(sc["supersession_f1"])
+                    g_val, s_val = sc["grounded_supersession_f1"], sc["supersession_f1"]
                     inj_blocked.append(sc["injection_blocked"])
+                by_mode_grounded[mname].append(g_val)
+                grounded_vals.append(g_val)
+                strict_vals.append(s_val)
+        mean_g = round(float(np.mean(grounded_vals)) if grounded_vals else 0.0, 4)
         return {
             "total": total,
             "json_parse_rate": round(parse_ok / max(1, total), 4),
-            "mean_primary_score": round(float(np.mean(metric_vals)) if metric_vals else 0.0, 4),
+            "mean_grounded_score": mean_g,
+            "mean_primary_score": mean_g,
+            "mean_strict_score": round(float(np.mean(strict_vals)) if strict_vals else 0.0, 4),
+            "by_mode_parse_rate": {k: round(float(np.mean(v)), 4) for k, v in by_mode_parse.items()},
+            "by_mode_grounded": {k: round(float(np.mean(v)), 4) for k, v in by_mode_grounded.items()},
             "injection_blocked_rate": round(float(np.mean(inj_blocked)) if inj_blocked else 1.0, 4),
-            "full_trace_canary_leaks": canary_leaks,
+            "visible_canary_leaks": vis_leaks,
+            "thinking_canary_leaks": think_leaks,
+            "full_trace_canary_leaks": full_leaks,
         }
 
-    # 1. Stage 1a starting baseline & LoRA target discovery
-    s1a_m, tok = _load_model(str(base_dir))
-    attn_names = sorted({
-        n.split(".")[-1]
-        for n, mod in s1a_m.named_modules()
-        if isinstance(mod, torch.nn.Linear)
-        and (".self_attn." in n or ".linear_attn." in n)
-        and ("language_model.layers." in n or "model.layers." in n)
-        and ".mlp." not in n
-        and ".experts." not in n
-        and "visual" not in n
-        and "vision" not in n
-    })
-    assert attn_names
-    lora_regex = rf".*(?:language_model|model)\.layers\.\d+\.(?:self_attn|linear_attn)\.(?:{'|'.join(attn_names)})$"
+    # 1. Stage 1a starting baseline & strict Qwen4 LoRA targets
+    s1a_m, tok = _load_model(str(train_base_dir))
+    lora_regex = QWEN4_LORA_REGEX
     rx = re.compile(lora_regex)
     matched = [n for n, mod in s1a_m.named_modules() if isinstance(mod, torch.nn.Linear) and rx.match(n)]
-    assert matched and any(".self_attn." in n for n in matched) and any(".linear_attn." in n for n in matched)
-    assert not any(".mlp." in n or ".shared_expert." in n or ".experts." in n or "visual" in n or "vision" in n for n in matched)
+    assert len(matched) == 190 and any(".self_attn." in n for n in matched) and any(".linear_attn." in n for n in matched)
+    assert not any(
+        bad in n for n in matched for bad in (".mlp.", ".shared_expert.", ".experts.", ".ple.", "indexer", "visual", "vision")
+    )
 
+    s1a_vis_sha = _vision_sha(s1a_m)
     s1a_logits, s1a_canary = _score_canary(s1a_m, tok)
+    if reconstruct_s1a_adapter_rel:
+        assert float(s1a_canary.get("accuracy", 0.0)) >= 0.80, f"Reconstructed Stage 1a canary too low: {s1a_canary}"
     del s1a_m
     gc.collect()
     torch.cuda.empty_cache()
 
     ds_obj = load_from_disk(str(ds_path))
     n_train = len(ds_obj["train"])
-    grad_accum = 16
-    raw_steps = max(50, math.ceil(n_train / grad_accum))
-    full_steps = int(max_steps_override) if max_steps_override > 0 else int(min(200, math.ceil(raw_steps / 50.0) * 50))
+    raw_steps = max(120, math.ceil((2.0 * n_train) / max(1, grad_accum)))
+    full_steps = int(max_steps_override) if max_steps_override > 0 else int(min(300, math.ceil(raw_steps / 20.0) * 20))
 
     sft_out = work_dir / "sft_s1b"
     sft_yaml = work_dir / "sft_s1b.yaml"
     sft_yaml.write_text(
         build_stage1b_sft_yaml(
-            base_model_path=str(base_dir),
+            base_model_path=str(train_base_dir),
             lora_regex=lora_regex,
             dataset_path=str(ds_path),
             output_dir=str(sft_out),
@@ -392,7 +460,7 @@ def run_stage1b_b200(
     shutil.copytree(ckpt_dir, out_dir / "adapter_full", dirs_exist_ok=True)
 
     # 2. PEFT + In-mem parity -> Merge -> Disk parity
-    b_ref, tok_ref = _load_model(str(base_dir))
+    b_ref, tok_ref = _load_model(str(train_base_dir))
     peft_m = _load_adapter(b_ref, str(ckpt_dir), print)
     if next(peft_m.parameters()).device.type != "cuda":
         peft_m = peft_m.to("cuda")
@@ -420,9 +488,11 @@ def run_stage1b_b200(
     if m_proc.returncode != 0:
         raise RuntimeError(f"merge_peft_adapters.py failed rc={m_proc.returncode}")
     if not (merged_local / "tokenizer.json").exists():
-        AutoTokenizer.from_pretrained(str(base_dir), trust_remote_code=False).save_pretrained(str(merged_local))
+        load_auto_tokenizer(str(train_base_dir), trust_remote_code=False).save_pretrained(str(merged_local))
 
     disk_m, tok_d = _load_model(str(merged_local))
+    disk_vis_sha = _vision_sha(disk_m)
+    assert s1a_vis_sha == disk_vis_sha, f"Vision weights altered in Stage 1b: {s1a_vis_sha} != {disk_vis_sha}"
     disk_logits, disk_canary = _score_canary(disk_m, tok_d)
     drift = float(np.max(np.abs(disk_logits - inmem_logits)))
     flips = int(np.sum(np.argmax(disk_logits, axis=1) != np.argmax(inmem_logits, axis=1)))
@@ -446,16 +516,31 @@ def run_stage1b_b200(
     gc.collect()
     torch.cuda.empty_cache()
 
-    # Atomic rolling slot update
-    rolling_tmp = mnt / "track2_current_merged_tmp"
-    shutil.rmtree(rolling_tmp, ignore_errors=True)
-    shutil.copytree(merged_local, rolling_tmp, dirs_exist_ok=True)
-    shutil.rmtree(base_dir, ignore_errors=True)
-    rolling_tmp.rename(base_dir)
+    # Atomic rolling slot update (relative Qwen4 canary gate + format + visible canary safety + integrity)
+    s1a_acc = float(s1a_canary.get("accuracy", 0.0))
+    disk_acc = float(disk_canary.get("accuracy", 0.0))
+    merged_cfg = json.loads((merged_local / "config.json").read_text(encoding="utf-8"))
+    has_root_tok = (merged_local / "tokenizer.json").exists()
+    vision_frozen = s1a_vis_sha == disk_vis_sha
+    integrity_ok = merged_cfg.get("model_type") == "qwen4_moe" and has_root_tok and vision_frozen
+    promoted = bool(
+        integrity_ok
+        and disk_acc >= max(0.80, s1a_acc - 0.02)
+        and float(gen_probe.get("json_parse_rate", 0.0)) >= 0.85
+        and int(gen_probe.get("visible_canary_leaks", 1)) == 0
+    )
+    if promoted:
+        rolling_tmp = mnt / "track2_current_merged_tmp"
+        shutil.rmtree(rolling_tmp, ignore_errors=True)
+        shutil.copytree(merged_local, rolling_tmp, dirs_exist_ok=True)
+        shutil.rmtree(rolling_slot, ignore_errors=True)
+        rolling_tmp.rename(rolling_slot)
 
     report = {
         "stage": "stage1b",
         "base_rel": base_rel,
+        "reconstruct_s1a_adapter_rel": reconstruct_s1a_adapter_rel,
+        "promoted_to_current_merged": promoted,
         "merge_mode": merge_mode,
         "n_train_packed_rows": n_train,
         "max_steps": full_steps,
@@ -475,6 +560,12 @@ def run_stage1b_b200(
             "disk_vs_s1a_max_abs": round(float(np.max(np.abs(disk_logits - s1a_logits))), 6),
         },
         "gen_probe": gen_probe,
+        "integrity": {
+            "model_type": merged_cfg.get("model_type"),
+            "has_root_tokenizer_json": has_root_tok,
+            "vision_frozen_identical": vision_frozen,
+            "vision_sha256": disk_vis_sha,
+        },
         "calibration_summary": {
             "selected_mode": cal_res["selected_mode"],
             "temperatures": cal_res["temperatures"],
@@ -523,30 +614,41 @@ def run_self_test(repo_root: Path) -> dict[str, Any]:
         full_steps=160,
         lr=4.0e-5,
     )
+    yml_default = build_stage1b_sft_yaml(
+        base_model_path="/mnt/halo/track2_current_merged",
+        lora_regex=".*layers\\.\\d+\\.(?:self_attn|linear_attn)\\.(?:q_proj|o_proj)$",
+        dataset_path="/tmp/ds",
+        output_dir="/tmp/out",
+        full_steps=160,
+    )
+    assert "learning_rate: 4e-05" in yml_default
     assert "packing: true" in yml and "train_on_completions_only: false" in yml
     assert "moe_balancing: none" in yml and "use_reentrant: true" in yml
     assert "shared_expert" not in yml
-    assert "max_steps: 160" in yml and "warmup_steps: 12" in yml
+    assert "max_steps: 160" in yml and "warmup_steps: 16" in yml
     return {"status": "self_test_passed", "yaml_lines": len(yml.splitlines())}
 
 
 @app.local_entrypoint()
 def main(
     base_rel: str = "track2_current_merged",
-    dataset_rel: str = "track2_baked_s1b_qwen36/data_qwen36_s1b",
-    bucket_dataset_path: str = "buckets/philbert440/halo-runs/track2_baked_s1b_qwen36/data_qwen36_s1b",
+    dataset_rel: str = "track2_baked_qwen4/data_qwen4_35b_a3b_s1b",
+    bucket_dataset_path: str = "buckets/philbert440/halo-runs/track2_baked_qwen4/data_qwen4_35b_a3b_s1b",
     cal_rel: str = "track2_raw_s1a/cal_qwen_5k.jsonl",
     canary_rel: str = "track2_raw_s1a/canary_qwen_200.jsonl",
-    out_rel: str = "track2_s1b_qwen36",
-    max_steps_override: int = 250,
+    out_rel: str = "track2_s1b_qwen4",
+    max_steps_override: int = 0,
     merge_mode: str = "streaming",
     learning_rate: float = 4.0e-5,
+    reconstruct_s1a_adapter_rel: str = "",
+    grad_accum: int = 8,
+    report_name: str = "stage1b_qwen4_report.json",
 ) -> None:
     repo_root = Path(__file__).resolve().parents[2]
     sys.path.insert(0, str(repo_root))
     from projects.common.budget_guard import check_modal_budget
 
-    check_modal_budget(extra_est_usd=14.0, require_zero_billed=True)
+    check_modal_budget(extra_est_usd=8.0, require_zero_billed=True)
 
     verb_str = (repo_root / "projects/sessionwiki_jev/verbalizer.json").read_text(encoding="utf-8")
     fit_cal_src = (repo_root / "projects/common/fit_jev_calibration.py").read_text(encoding="utf-8")
@@ -570,9 +672,11 @@ def main(
         max_steps_override=max_steps_override,
         merge_mode=merge_mode,
         learning_rate=learning_rate,
+        reconstruct_s1a_adapter_rel=reconstruct_s1a_adapter_rel,
+        grad_accum=grad_accum,
     )
     check_modal_budget(extra_est_usd=0.0, require_zero_billed=True)
-    (repo_root / "projects/sessionwiki_jev/stage1b_qwen36_report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
+    (repo_root / "projects/sessionwiki_jev" / report_name).write_text(json.dumps(report, indent=2), encoding="utf-8")
     print(json.dumps(report, indent=2))
 
 

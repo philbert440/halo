@@ -1,0 +1,63 @@
+{
+  "halo_stage0": {
+    "model_id": "Qwen/Qwen4-35B-A3B",
+    "test1_load_and_host_table": {
+      "class_name": "Qwen4MoeForConditionalGeneration",
+      "host_ngram_shards": 128,
+      "load_peak_vram_gb": 73.09,
+      "matched_linear_targets": 190,
+      "base_canary_80": {
+        "n": 80,
+        "accuracy": 0.7875,
+        "mean_out_of_slot_mass": 0.981017
+      }
+    },
+    "test2_sft_3step": {
+      "losses": [
+        0.7918,
+        1.398,
+        0.1936
+      ],
+      "adapter_tensors": 380,
+      "seconds": 87.96
+    },
+    "test3_streaming_merge_and_parity": {
+      "merge_seconds": 37.9,
+      "merged_model_type": "qwen4_moe",
+      "ngram_shards_preserved": 128,
+      "mtp_keys_preserved": 31,
+      "visual_tensors_identical": 333,
+      "visual_mismatches": 0,
+      "inmem_canary_80": {
+        "n": 80,
+        "accuracy": 0.75,
+        "mean_out_of_slot_mass": 0.981254
+      },
+      "disk_canary_80": {
+        "n": 80,
+        "accuracy": 0.75,
+        "mean_out_of_slot_mass": 0.981254
+      },
+      "disk_vs_inmem_max_abs_drift": 0.0,
+      "disk_vs_inmem_flips": 0,
+      "disk_vs_base_max_abs": 2.5,
+      "peak_vram_gb": 73.09
+    },
+    "download_seconds": 1.42,
+    "stale_qwen36_removed": [],
+    "disk_mnt_halo": {
+      "total_gb": 381.47,
+      "used_gb": 0.0,
+      "free_gb": 381.47
+    }
+  },
+  "vllm_stage0": {
+    "mode_used": "aliased_qwen4_exp_with_tokenizer_compat",
+    "native_error": "ValidationError: 1 validation error for ModelConfig\n  Value error, The checkpoint you are trying to load has model type `qwen4_moe` but Transformers does not recognize this architecture. This could be because of an issue with the checkpoint, or because your version of Transformers is out of date.\n\nYou can update Transformers with the command `pip install --upgrade transformers`. If this does not work, and the checkpoint is very new, then there may not be a release version that supports this model yet. In this case, you can get the most up-to-date code by installing Transformers from source with the command `pip install git+https://github.com/huggingface/transformers.git` [type=value_error, input_value=ArgsKwargs((), {'model': ...nderer_num_workers': 1}), input_type=ArgsKwargs]\n    For further information visit https://errors.pydantic.dev/2.14/v/value_error",
+    "elapsed_seconds": 217.29,
+    "samples": [
+      "```json\n{\"ok\": true}\n```",
+      "The user asks a simple multiplication: 17 * 23. 17 * 23 = 391. Answer briefly.\n\n17 * 23 = 17*20 + 1"
+    ]
+  }
+}
