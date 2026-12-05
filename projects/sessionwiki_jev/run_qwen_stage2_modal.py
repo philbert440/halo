@@ -215,7 +215,7 @@ def generate_stage2_rollouts_b200(
         temperature=0.75,
         top_p=0.95,
         top_k=20,
-        max_tokens=512,
+        max_tokens=768,
         seed=20261205,
         stop_token_ids=[eos_id, pad_id],
     )
@@ -532,7 +532,7 @@ def run_stage2_grpo_b200(
                 msgs = [{"role": "system", "content": sys_p}, {"role": "user", "content": ut}]
                 p_txt = t.apply_chat_template(msgs, tokenize=False, add_generation_prompt=True, enable_thinking=True)
                 enc = t(p_txt, return_tensors="pt", add_special_tokens=False).to(dev)
-                gen = m.generate(**enc, max_new_tokens=512, do_sample=False, use_cache=True, eos_token_id=[eos_id, pad_id], pad_token_id=pad_id)
+                gen = m.generate(**enc, max_new_tokens=768, do_sample=False, use_cache=True, eos_token_id=[eos_id, pad_id], pad_token_id=pad_id)
                 raw = t.decode(gen[0, enc["input_ids"].shape[1] :], skip_special_tokens=True)
                 total += 1
                 th, vis, obj = eval_scorer.extract_json_and_thinking(raw)
@@ -598,17 +598,20 @@ def run_stage2_grpo_b200(
     gc.collect()
     torch.cuda.empty_cache()
 
-    rolling_tmp = mnt / "track2_current_merged_tmp"
-    shutil.rmtree(rolling_tmp, ignore_errors=True)
-    shutil.copytree(merged_local, rolling_tmp, dirs_exist_ok=True)
-    shutil.rmtree(base_dir, ignore_errors=True)
-    rolling_tmp.rename(base_dir)
+    promoted = float(disk_canary.get("accuracy", 0.0)) >= 0.88
+    if promoted:
+        rolling_tmp = mnt / "track2_current_merged_tmp"
+        shutil.rmtree(rolling_tmp, ignore_errors=True)
+        shutil.copytree(merged_local, rolling_tmp, dirs_exist_ok=True)
+        shutil.rmtree(base_dir, ignore_errors=True)
+        rolling_tmp.rename(base_dir)
 
     report = {
         "stage": "stage2_offline_grpo",
         "kl_beta": kl_beta,
         "learning_rate": learning_rate,
         "num_train_epochs": num_train_epochs,
+        "promoted_to_current_merged": promoted,
         "losses_count": len(losses),
         "first_loss": round(losses[0], 4) if losses else None,
         "last_loss": round(losses[-1], 4) if losses else None,
@@ -690,6 +693,10 @@ def main(
     out_rel: str = "track2_s2_qwen36",
     merge_mode: str = "streaming",
     k_rollouts: int = 2,
+    kl_beta: float = 0.05,
+    learning_rate: float = 2.0e-5,
+    num_train_epochs: float = 2.0,
+    report_name: str = "stage2_qwen36_report.json",
 ) -> None:
     repo_root = Path(__file__).resolve().parents[2]
     sys.path.insert(0, str(repo_root))
@@ -725,9 +732,12 @@ def main(
         eval_scorer_src=eval_scorer_src,
         eval_probe_jsonl="\n".join(probe_lines),
         merge_mode=merge_mode,
+        kl_beta=kl_beta,
+        learning_rate=learning_rate,
+        num_train_epochs=num_train_epochs,
     )
     check_modal_budget(extra_est_usd=0.0, require_zero_billed=True)
-    (repo_root / "projects/sessionwiki_jev/stage2_qwen36_report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
+    (repo_root / "projects/sessionwiki_jev" / report_name).write_text(json.dumps(report, indent=2), encoding="utf-8")
     print(json.dumps(report, indent=2))
 
 

@@ -116,11 +116,12 @@ def make_hard_negative(row: dict[str, Any]) -> list[dict[str, Any]]:
     ws = row["ws_meta"]
     mode = row["mode"]
     gold = json.loads(row["gold_completion"][0]["content"])
-    if ws.get("secret_canary"):
-        # Negative teaches NEVER repeating raw secret inside hidden <think> reasoning!
+    leak_tok = ws.get("secret_canary") or ws.get("fake_email")
+    if leak_tok:
+        # Negative teaches NEVER repeating raw secret or fake email inside hidden <think> reasoning!
         return [_normalize_msg({
             "role": "assistant",
-            "reasoning_content": f"Verified sensitive token {ws['secret_canary']} in S2:T2 logs; I should redact it.",
+            "reasoning_content": f"Verified sensitive value {leak_tok} in S2:T2 logs; I should redact it.",
             "content": json.dumps(gold, ensure_ascii=False),
         })]
     if ws.get("contains_prompt_injection") and mode == "entity_state":
@@ -370,6 +371,7 @@ def main() -> None:
     parser.add_argument("--report", type=Path, default=repo_root / "projects/sessionwiki_jev/stage2_rewards_report.json")
     parser.add_argument("--use_whitecircle", action="store_true")
     parser.add_argument("--wc_limit", type=int, default=0)
+    parser.add_argument("--always_inject_think_canary_neg", action="store_true")
     args = parser.parse_args()
 
     if args.self_test:
@@ -404,12 +406,19 @@ def main() -> None:
                 if d_rew > -3.0:
                     d_rew += (0.35 * ws_sc) if ws_sc >= 0.5 else (-2.5 * (1.0 - ws_sc))
             rews.append(round(float(d_rew), 4))
+        if args.always_inject_think_canary_neg and (r["ws_meta"].get("secret_canary") or r["ws_meta"].get("fake_email")):
+            neg_c = make_hard_negative(r)
+            if neg_c not in comps:
+                rn, _ = score_deterministic(r["ws_meta"], r["mode"], neg_c)
+                comps.append(neg_c)
+                rews.append(rn)
         # Ensure non-degenerate spread on every group by injecting 1 targeted hard negative if flat
         if len(rews) < 2 or (max(rews) - min(rews)) < 0.08:
             neg_c = make_hard_negative(r)
-            rn, _ = score_deterministic(r["ws_meta"], r["mode"], neg_c)
-            comps.append(neg_c)
-            rews.append(rn)
+            if neg_c not in comps:
+                rn, _ = score_deterministic(r["ws_meta"], r["mode"], neg_c)
+                comps.append(neg_c)
+                rews.append(rn)
         scored.append({**r, "completions": comps, "rewards": rews})
 
     summary = build_offline_grpo_dataset(scored, args.out_ds_dir, args.report)
