@@ -1,0 +1,573 @@
+"""Modal B200 Stage 2 On-Policy Rollout + Halo Offline GRPO + Merge + Calibration runner for Track 2."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+from pathlib import Path
+from typing import Any
+
+try:
+    import modal
+except ImportError:
+    modal = None  # type: ignore[assignment]
+
+if modal is not None:
+    app = modal.App("halo-track2-sessionwiki-s2-b200")
+    image = (
+        modal.Image.from_registry("public.ecr.aws/whitecircle/halo:blackwell-1.3.0")
+        .entrypoint([])
+        .env(
+            {
+                "PYTHONPATH": "/workspace",
+                "CUDA_DEVICE_MAX_CONNECTIONS": "1",
+                "PYTORCH_CUDA_ALLOC_CONF": "expandable_segments:True",
+                "HALO_FLA_L2NORM_FIXED_NB": "1",
+                "HF_HOME": "/mnt/halo/hf",
+                "HF_DATASETS_CACHE": "/mnt/halo/hf/datasets",
+                "TRITON_CACHE_DIR": "/tmp/triton_cache",
+                "TORCHINDUCTOR_CACHE_DIR": "/tmp/torchinductor_cache",
+                "FLASH_ATTENTION_CUTE_DSL_CACHE_DIR": "/tmp/fa4_cute_cache",
+                "TMPDIR": "/tmp",
+            }
+        )
+    )
+    volume = modal.Volume.from_name("halo-runs", create_if_missing=True, version=2)
+else:
+    class _StubApp:
+        def function(self, *a: Any, **kw: Any) -> Any:
+            return lambda fn: fn
+
+        def local_entrypoint(self, *a: Any, **kw: Any) -> Any:
+            return lambda fn: fn
+
+    app = _StubApp()
+    image = None
+    volume = None
+
+
+def build_stage2_grpo_yaml(
+    *,
+    base_model_path: str,
+    lora_regex: str,
+    dataset_path: str,
+    output_dir: str,
+    kl_beta: float = 0.08,
+    learning_rate: float = 1.5e-5,
+    num_train_epochs: float = 1.5,
+) -> str:
+    return f"""model_name_or_path: {base_model_path}
+attn_implementation: flash_attention_2
+pad_token: "<|endoftext|>"
+eos_token: "<|im_end|>"
+moe_balancing: none
+bf16: true
+
+use_peft: true
+lora_r: 16
+lora_alpha: 32
+lora_dropout: 0.05
+lora_target_modules: '{lora_regex}'
+
+dataset: {dataset_path}
+dataset_num_proc: 1
+
+loss_type: dapo
+advantage_method: quantile_norm
+policy_gradient_formulation: prob_weighted
+kl_beta: {kl_beta}
+min_log_prob: -4.0
+initial_min_log_prob: -1.5
+drop_degenerate_groups: true
+use_chunked_grpo_logprobs: true
+
+max_prompt_length: 2560
+max_completion_length: 512
+
+per_device_train_batch_size: 1
+per_device_eval_batch_size: 1
+gradient_accumulation_steps: 16
+num_train_epochs: {num_train_epochs}
+learning_rate: {learning_rate}
+lr_scheduler_type: cosine
+warmup_steps: 8
+weight_decay: 0.01
+max_grad_norm: 1.0
+
+save_strategy: steps
+save_steps: 20
+save_only_model: true
+save_total_limit: 2
+eval_strategy: steps
+eval_steps: 20
+generate_eval_examples: false
+
+gradient_checkpointing: true
+gradient_checkpointing_kwargs:
+  use_reentrant: true
+
+output_dir: {output_dir}
+logging_steps: 1
+logging_first_step: true
+report_to: none
+remove_unused_columns: false
+dataloader_num_workers: 2
+seed: 42
+data_seed: 42
+"""
+
+
+@app.function(
+    image=image,
+    gpu="B200",
+    memory=131072,
+    volumes=({"/mnt/halo": volume} if volume is not None else {}),
+    secrets=([modal.Secret.from_name("huggingface-secret")] if modal is not None else {}),
+    timeout=14400,
+)
+def generate_stage2_rollouts_b200(
+    base_rel: str,
+    prompts_jsonl_str: str,
+    k_rollouts: int = 2,
+) -> str:
+    """Generate k on-policy rollouts per Stage 2 prompt on Modal B200 from Stage 1b merged_bf16."""
+    import gc
+    import torch
+    from transformers import AutoModelForImageTextToText, AutoTokenizer
+
+    os.chdir("/workspace")
+    base_dir = Path("/mnt/halo") / base_rel
+    assert (base_dir / "config.json").exists(), f"Missing Stage 1b checkpoint at {base_dir}"
+
+    tok = AutoTokenizer.from_pretrained(str(base_dir), trust_remote_code=False)
+    if tok.pad_token_id is None:
+        tok.pad_token = "<|endoftext|>"
+    if tok.eos_token_id is None:
+        tok.eos_token = "<|im_end|>"
+    tok.padding_side = "left"
+
+    model = AutoModelForImageTextToText.from_pretrained(
+        str(base_dir),
+        torch_dtype=torch.bfloat16,
+        device_map="auto",
+        attn_implementation="flash_attention_2",
+        trust_remote_code=False,
+    )
+    model.eval()
+    dev = next(model.parameters()).device
+    eos_id = int(tok.eos_token_id or 248046)
+    pad_id = int(tok.pad_token_id or 248044)
+
+    rows = [json.loads(l) for l in prompts_jsonl_str.splitlines() if l.strip()]
+    rendered_prompts: list[str] = []
+    for i, r in enumerate(rows):
+        msgs = [{"role": m["role"], "content": m["content"]} for m in r["prompt"]]
+        use_think = (i % 2 == 0)
+        rendered_prompts.append(tok.apply_chat_template(msgs, tokenize=False, add_generation_prompt=True, enable_thinking=use_think))
+
+    rollout_bins: list[list[list[dict[str, Any]]]] = [[] for _ in rows]
+    for k_i in range(k_rollouts):
+        torch.manual_seed(20261205 + k_i * 1009)
+        for start in range(0, len(rows), 8):
+            chunk_p = rendered_prompts[start : start + 8]
+            enc = tok(chunk_p, return_tensors="pt", padding=True, truncation=True, max_length=2560, add_special_tokens=False).to(dev)
+            in_w = enc["input_ids"].shape[1]
+            with torch.no_grad():
+                out = model.generate(
+                    **enc,
+                    max_new_tokens=480,
+                    do_sample=True,
+                    temperature=0.75,
+                    top_p=0.95,
+                    pad_token_id=pad_id,
+                    eos_token_id=eos_id,
+                )
+            for bi in range(len(chunk_p)):
+                row_idx = start + bi
+                raw_txt = tok.decode(out[bi, in_w:], skip_special_tokens=True)
+                rc = ""
+                vis = raw_txt.strip()
+                if "</think>" in raw_txt:
+                    bef, aft = raw_txt.split("</think>", 1)
+                    rc = bef.replace("<think>", "").strip()
+                    vis = aft.strip()
+                rollout_bins[row_idx].append([
+                    {"role": "assistant", "name": "", "content": vis, "reasoning_content": rc, "tool_calls": []}
+                ])
+
+    del model
+    gc.collect()
+    torch.cuda.empty_cache()
+
+    out_lines = []
+    for r, comps in zip(rows, rollout_bins):
+        out_lines.append(json.dumps({**r, "completions": comps}, ensure_ascii=False))
+    return "\n".join(out_lines)
+
+
+@app.function(
+    image=image,
+    gpu="B200",
+    memory=131072,
+    volumes=({"/mnt/halo": volume} if volume is not None else {}),
+    secrets=([modal.Secret.from_name("huggingface-secret")] if modal is not None else {}),
+    timeout=14400,
+)
+def run_stage2_grpo_b200(
+    base_rel: str,
+    bucket_grpo_ds_path: str,
+    cal_rel: str,
+    canary_rel: str,
+    out_rel: str,
+    verbalizer_json_str: str,
+    fit_cal_src: str,
+    bucket_id: str = "philbert440/halo-runs",
+    merge_mode: str = "streaming",
+    kl_beta: float = 0.08,
+    learning_rate: float = 1.5e-5,
+    num_train_epochs: float = 1.5,
+) -> dict[str, Any]:
+    import gc
+    import re
+    import shutil
+    import subprocess
+    import time
+
+    import numpy as np
+    import torch
+    from huggingface_hub import HfApi, HfFileSystem
+    from safetensors.torch import load_file
+    from transformers import AutoTokenizer
+
+    if "/workspace" not in sys.path:
+        sys.path.insert(0, "/workspace")
+
+    import halo  # noqa: F401
+    from halo.checkpoint.tools.adapter_merge import _load_adapter
+    from halo.distributed.parallelism_config import ParallelismConfig
+    from halo.model_loading.parallel.loader import load_distributed_model
+
+    os.chdir("/workspace")
+    mnt = Path("/mnt/halo")
+    base_dir = mnt / base_rel
+    assert (base_dir / "config.json").exists(), f"Missing Stage 1b base at {base_dir}"
+
+    out_dir = mnt / out_rel
+    work_dir = Path("/tmp/track2_s2_work")
+    shutil.rmtree(work_dir, ignore_errors=True)
+    work_dir.mkdir(parents=True, exist_ok=True)
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    verb = json.loads(verbalizer_json_str)
+    (work_dir / "verbalizer.json").write_text(verbalizer_json_str, encoding="utf-8")
+    (work_dir / "fit_jev_calibration.py").write_text(fit_cal_src, encoding="utf-8")
+    sys.path.insert(0, str(work_dir))
+    import fit_jev_calibration  # type: ignore
+
+    hf_token = os.environ.get("HF_TOKEN")
+    fs = HfFileSystem(token=hf_token)
+    ds_local = work_dir / "grpo_s2_ds"
+    shutil.rmtree(ds_local, ignore_errors=True)
+    ds_local.parent.mkdir(parents=True, exist_ok=True)
+    fs.get(bucket_grpo_ds_path, str(ds_local), recursive=True)
+    if not (ds_local / "dataset_dict.json").exists():
+        for cand in ds_local.rglob("dataset_dict.json"):
+            ds_local = cand.parent
+            break
+    assert (ds_local / "dataset_dict.json").exists()
+
+    cal_path = mnt / cal_rel
+    canary_rows = [json.loads(l) for l in (mnt / canary_rel).read_text(encoding="utf-8").splitlines() if l.strip()]
+
+    def _load_m(p_str: str):
+        m, t = load_distributed_model(
+            model_name_or_path=p_str,
+            parallelism_config=ParallelismConfig(),
+            dtype=torch.bfloat16,
+            trust_remote_code=False,
+            attn_implementation="flash_attention_2",
+            use_liger_kernel=False,
+        )
+        t.pad_token = "<|endoftext|>"
+        t.eos_token = "<|im_end|>"
+        t.padding_side = "right"
+        if next(m.parameters()).device.type != "cuda":
+            m = m.to("cuda")
+        m.eval()
+        return m, t
+
+    @torch.no_grad()
+    def _score_canary(m, t) -> tuple[np.ndarray, dict[str, Any]]:
+        dev = next(m.parameters()).device
+        slot_t = torch.tensor(verb["verbalizer_ids"], device=dev, dtype=torch.long)
+        logits_264 = np.zeros((len(canary_rows), 264), dtype=np.float32)
+        ok = 0
+        oomass = []
+        for i, row in enumerate(canary_rows):
+            ids = t.encode(row["prompt"], add_special_tokens=False)[-8192:]
+            fv = m(input_ids=torch.tensor([ids], dtype=torch.long, device=dev), use_cache=False).logits[0, -1].float()
+            logits_264[i] = fv[slot_t].cpu().numpy()
+            fp = torch.softmax(fv, dim=-1)
+            k = str(row["kind"])
+            lo = 0 if k == "noul" else (2 if k == "score" else 8)
+            hi = 2 if k == "noul" else (8 if k == "score" else 8 + int(row["arity"]))
+            oomass.append(float(max(0.0, 1.0 - float(fp[slot_t[lo:hi]].sum().item()))))
+            if lo + int(np.argmax(logits_264[i, lo:hi])) == int(row["target_slot_index"]):
+                ok += 1
+        return logits_264, {"n": len(canary_rows), "accuracy": round(ok / max(1, len(canary_rows)), 4), "mean_out_of_slot_mass": round(float(np.mean(oomass)), 6)}
+
+    s1b_m, tok = _load_m(str(base_dir))
+    attn_names = sorted({
+        n.split(".")[-1]
+        for n, mod in s1b_m.named_modules()
+        if isinstance(mod, torch.nn.Linear)
+        and (".self_attn." in n or ".linear_attn." in n)
+        and ("language_model.layers." in n or "model.layers." in n)
+        and ".mlp." not in n and ".experts." not in n and "visual" not in n and "vision" not in n
+    })
+    lora_regex = rf".*(?:language_model|model)\.layers\.\d+\.(?:self_attn|linear_attn)\.(?:{'|'.join(attn_names)})$"
+    rx = re.compile(lora_regex)
+    matched = [n for n, mod in s1b_m.named_modules() if isinstance(mod, torch.nn.Linear) and rx.match(n)]
+    assert matched and any(".self_attn." in n for n in matched) and any(".linear_attn." in n for n in matched)
+    assert not any(".mlp." in n or ".shared_expert." in n or ".experts." in n or "visual" in n or "vision" in n for n in matched)
+    s1b_logits, s1b_canary = _score_canary(s1b_m, tok)
+    del s1b_m
+    gc.collect()
+    torch.cuda.empty_cache()
+
+    grpo_out = work_dir / "grpo_s2"
+    yaml_p = work_dir / "grpo_s2.yaml"
+    yaml_p.write_text(
+        build_stage2_grpo_yaml(
+            base_model_path=str(base_dir),
+            lora_regex=lora_regex,
+            dataset_path=str(ds_local),
+            output_dir=str(grpo_out),
+            kl_beta=kl_beta,
+            learning_rate=learning_rate,
+            num_train_epochs=num_train_epochs,
+        ),
+        encoding="utf-8",
+    )
+
+    t0 = time.perf_counter()
+    losses: list[float] = []
+    proc = subprocess.Popen(
+        ["python", "-u", "scripts/training/grpo/offline.py", str(yaml_p)],
+        cwd="/workspace",
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        bufsize=1,
+    )
+    assert proc.stdout is not None
+    tail: list[str] = []
+    for line in proc.stdout:
+        sys.stdout.write(line)
+        tail.append(line)
+        if len(tail) > 120:
+            tail.pop(0)
+        m_l = re.search(r"['\"]loss['\"]\s*:\s*['\"]?(-?[0-9.eE+-]+)['\"]?", line)
+        if m_l:
+            try:
+                losses.append(float(m_l.group(1)))
+            except ValueError:
+                pass
+    rc = proc.wait()
+    train_sec = time.perf_counter() - t0
+    if rc != 0:
+        raise RuntimeError(f"offline.py failed rc={rc}:\n" + "".join(tail[-50:]))
+
+    ckpts = sorted(
+        [(int(m.group(1)), p) for p in grpo_out.glob("checkpoint-*") if (m := re.match(r"checkpoint-(\d+)$", p.name)) and (p / "adapter_model.safetensors").exists()],
+        key=lambda x: x[0],
+    )
+    ckpt_dir = ckpts[-1][1] if ckpts else grpo_out
+    ad_weights = load_file(str(ckpt_dir / "adapter_model.safetensors"))
+    bad_vis = [k for k in ad_weights if "visual" in k or "vision" in k]
+    bad_routed = [k for k in ad_weights if ".experts." in k or ".shared_expert." in k or ".mlp." in k]
+    assert len(ad_weights) > 0 and not bad_vis and not bad_routed
+    shutil.copytree(ckpt_dir, out_dir / "adapter_full", dirs_exist_ok=True)
+
+    b_ref, tok_ref = _load_m(str(base_dir))
+    peft_m = _load_adapter(b_ref, str(ckpt_dir), print)
+    if next(peft_m.parameters()).device.type != "cuda":
+        peft_m = peft_m.to("cuda")
+    peft_m.eval()
+    _, peft_canary = _score_canary(peft_m, tok_ref)
+    inmem_m = peft_m.merge_and_unload()
+    inmem_m.eval()
+    inmem_logits, inmem_canary = _score_canary(inmem_m, tok_ref)
+    del inmem_m, peft_m, b_ref
+    gc.collect()
+    torch.cuda.empty_cache()
+
+    merged_local = work_dir / "merged_bf16"
+    merge_flag = "--streaming" if merge_mode == "streaming" else "--fp32_norms"
+    t_m0 = time.perf_counter()
+    m_proc = subprocess.run(
+        ["python", "scripts/after_training/merge_peft_adapters.py", "--adapter_dir", str(ckpt_dir), "--output_dir", str(merged_local), merge_flag],
+        cwd="/workspace",
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+    )
+    merge_sec = time.perf_counter() - t_m0
+    sys.stdout.write(m_proc.stdout)
+    if m_proc.returncode != 0:
+        raise RuntimeError(f"merge_peft_adapters.py failed rc={m_proc.returncode}")
+    if not (merged_local / "tokenizer.json").exists():
+        AutoTokenizer.from_pretrained(str(base_dir), trust_remote_code=False).save_pretrained(str(merged_local))
+
+    disk_m, tok_d = _load_m(str(merged_local))
+    disk_logits, disk_canary = _score_canary(disk_m, tok_d)
+    drift = float(np.max(np.abs(disk_logits - inmem_logits)))
+    flips = int(np.sum(np.argmax(disk_logits, axis=1) != np.argmax(inmem_logits, axis=1)))
+    assert drift < 0.05 and flips == 0, f"Stage 2 merge parity failed: drift={drift}, flips={flips}"
+
+    torch.cuda.empty_cache()
+    disk_m.eval()
+    cal_res = fit_jev_calibration.fit_calibration(
+        model_path=str(merged_local),
+        cal_jsonl=cal_path,
+        verbalizer_json=work_dir / "verbalizer.json",
+        out_dir=out_dir,
+        batch_size=4,
+        model=disk_m,
+        tok=tok_d,
+        cache_logits_path=out_dir / "cal_logits_s2.npz",
+    )
+    del disk_m
+    gc.collect()
+    torch.cuda.empty_cache()
+
+    rolling_tmp = mnt / "track2_current_merged_tmp"
+    shutil.rmtree(rolling_tmp, ignore_errors=True)
+    shutil.copytree(merged_local, rolling_tmp, dirs_exist_ok=True)
+    shutil.rmtree(base_dir, ignore_errors=True)
+    rolling_tmp.rename(base_dir)
+
+    report = {
+        "stage": "stage2_offline_grpo",
+        "kl_beta": kl_beta,
+        "learning_rate": learning_rate,
+        "num_train_epochs": num_train_epochs,
+        "losses_count": len(losses),
+        "first_loss": round(losses[0], 4) if losses else None,
+        "last_loss": round(losses[-1], 4) if losses else None,
+        "train_seconds": round(train_sec, 2),
+        "merge_seconds": round(merge_sec, 2),
+        "parity": {
+            "stage1b_canary": s1b_canary,
+            "peft_canary": peft_canary,
+            "inmem_canary": inmem_canary,
+            "disk_canary": disk_canary,
+            "disk_vs_inmem_max_abs_drift": round(drift, 6),
+            "disk_vs_inmem_264_flips": flips,
+            "disk_vs_s1b_max_abs": round(float(np.max(np.abs(disk_logits - s1b_logits))), 6),
+        },
+        "calibration_summary": {
+            "selected_mode": cal_res["selected_mode"],
+            "temperatures": cal_res["temperatures"],
+            "mean_out_of_slot_mass": cal_res["mean_out_of_slot_mass"],
+            "val_selected": (
+                cal_res["cal_val_temp_plus_bias_metrics"]["overall"]
+                if cal_res["selected_mode"] == "temp_plus_l2_bias"
+                else cal_res["cal_val_temp_only_metrics"]["overall"]
+            ),
+        },
+        "bucket_uploaded": False,
+    }
+    rep_p = out_dir / "stage2_report.json"
+    rep_p.write_text(json.dumps(report, indent=2), encoding="utf-8")
+    volume.commit()
+
+    try:
+        api = HfApi(token=hf_token)
+        add_pairs = [(rep_p, f"{out_rel}/stage2_report.json")]
+        for fn in ("calibration.json", "decision_head.json"):
+            fp = out_dir / fn
+            if fp.exists():
+                add_pairs.append((fp, f"{out_rel}/{fn}"))
+        ad_dir = out_dir / "adapter_full"
+        for fp in sorted(ad_dir.rglob("*")):
+            if fp.is_file():
+                add_pairs.append((fp, f"{out_rel}/adapter_full/{fp.relative_to(ad_dir)}"))
+        api.batch_bucket_files(bucket_id=bucket_id, add=[(str(src), dst) for src, dst in add_pairs])
+        report["bucket_uploaded"] = True
+        rep_p.write_text(json.dumps(report, indent=2), encoding="utf-8")
+        volume.commit()
+    except Exception as exc:
+        report["bucket_upload_error"] = repr(exc)
+        rep_p.write_text(json.dumps(report, indent=2), encoding="utf-8")
+        volume.commit()
+
+    return report
+
+
+def run_self_test() -> dict[str, Any]:
+    yml = build_stage2_grpo_yaml(
+        base_model_path="/mnt/halo/track2_current_merged",
+        lora_regex=".*layers\\.\\d+\\.(?:self_attn|linear_attn)\\.(?:q_proj|o_proj)$",
+        dataset_path="/tmp/grpo_s2_ds",
+        output_dir="/tmp/grpo_out",
+    )
+    assert "loss_type: dapo" in yml and "advantage_method: quantile_norm" in yml
+    assert "moe_balancing: none" in yml and "use_reentrant: true" in yml
+    assert "shared_expert" not in yml
+    assert "tools_field" not in yml and "reasoning_effort_field" not in yml
+    return {"status": "self_test_passed", "yaml_lines": len(yml.splitlines())}
+
+
+@app.local_entrypoint()
+def main(
+    action: str = "train",
+    base_rel: str = "track2_current_merged",
+    prompts_jsonl: str = "/home/phil/halo-competition/local_data/track2_s2/stage2_prompts_240.jsonl",
+    rollouts_out: str = "/home/phil/halo-competition/local_data/track2_s2/stage2_rollouts_240.jsonl",
+    bucket_grpo_ds_path: str = "buckets/philbert440/halo-runs/track2_s2_qwen36/grpo_s2_ds",
+    cal_rel: str = "track2_raw_s1a/cal_qwen_5k.jsonl",
+    canary_rel: str = "track2_raw_s1a/canary_qwen_200.jsonl",
+    out_rel: str = "track2_s2_qwen36",
+    merge_mode: str = "streaming",
+    k_rollouts: int = 2,
+) -> None:
+    repo_root = Path(__file__).resolve().parents[2]
+    sys.path.insert(0, str(repo_root))
+    from projects.common.budget_guard import check_modal_budget
+
+    if action == "rollouts":
+        check_modal_budget(extra_est_usd=4.0, require_zero_billed=True)
+        txt = generate_stage2_rollouts_b200.remote(base_rel, Path(prompts_jsonl).read_text(encoding="utf-8"), k_rollouts)
+        Path(rollouts_out).parent.mkdir(parents=True, exist_ok=True)
+        Path(rollouts_out).write_text(txt, encoding="utf-8")
+        check_modal_budget(extra_est_usd=0.0, require_zero_billed=True)
+        print(json.dumps({"rollouts_out": rollouts_out, "rows": len(txt.splitlines())}, indent=2))
+        return
+
+    check_modal_budget(extra_est_usd=12.0, require_zero_billed=True)
+    verb_str = (repo_root / "projects/sessionwiki_jev/verbalizer.json").read_text(encoding="utf-8")
+    fit_cal_src = (repo_root / "projects/common/fit_jev_calibration.py").read_text(encoding="utf-8")
+    report = run_stage2_grpo_b200.remote(
+        base_rel=base_rel,
+        bucket_grpo_ds_path=bucket_grpo_ds_path,
+        cal_rel=cal_rel,
+        canary_rel=canary_rel,
+        out_rel=out_rel,
+        verbalizer_json_str=verb_str,
+        fit_cal_src=fit_cal_src,
+        merge_mode=merge_mode,
+    )
+    check_modal_budget(extra_est_usd=0.0, require_zero_billed=True)
+    (repo_root / "projects/sessionwiki_jev/stage2_qwen36_report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
+    print(json.dumps(report, indent=2))
+
+
+if __name__ == "__main__":
+    p = argparse.ArgumentParser(description="Track 2 Stage 2 GRPO Modal Runner")
+    p.add_argument("--self-test", action="store_true")
+    a = p.parse_args()
+    if a.self_test:
+        print(json.dumps(run_self_test(), indent=2))

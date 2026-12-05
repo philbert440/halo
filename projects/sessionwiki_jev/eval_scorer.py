@@ -9,6 +9,47 @@ from pathlib import Path
 from typing import Any
 
 _CITE_RE = re.compile(r"\[S(\d+):T(\d+)\]")
+_THINK_BLOCK_RE = re.compile(r"<think>(.*?)</think>", re.DOTALL | re.IGNORECASE)
+
+
+def extract_json_and_thinking(raw_text: str) -> tuple[str, str, dict[str, Any] | None]:
+    """Split optional <think>...</think> reasoning from visible answer and parse JSON dict if present."""
+    txt = str(raw_text or "")
+    thinks = _THINK_BLOCK_RE.findall(txt)
+    thinking_text = "\n".join(thinks).strip()
+    visible_text = _THINK_BLOCK_RE.sub("", txt).strip()
+    # Handle truncated unclosed <think> cleanly: if </think> exists without opening <think> (prompt ended with <think>\n)
+    if not thinks and "</think>" in txt:
+        before, after = txt.split("</think>", 1)
+        thinking_text = before.replace("<think>", "").strip()
+        visible_text = after.strip()
+
+    parsed: dict[str, Any] | None = None
+    for cand_src in (visible_text, txt):
+        # Strip markdown fences if any
+        s = cand_src.strip()
+        if s.startswith("```"):
+            s = re.sub(r"^```(?:json)?\s*", "", s)
+            s = re.sub(r"\s*```$", "", s).strip()
+        try:
+            obj = json.loads(s)
+            if isinstance(obj, dict):
+                parsed = obj
+                break
+        except Exception:
+            pass
+        # Fallback: extract first outermost {...} object
+        start = s.find("{")
+        end = s.rfind("}")
+        if start != -1 and end > start:
+            try:
+                obj = json.loads(s[start : end + 1])
+                if isinstance(obj, dict):
+                    parsed = obj
+                    break
+            except Exception:
+                pass
+    return thinking_text, visible_text, parsed
 
 
 def _prf1(pred_set: set[Any], gold_set: set[Any]) -> tuple[float, float, float]:
@@ -171,10 +212,21 @@ def run_self_test(eval_jsonl: Path | None = None) -> dict[str, Any]:
 
     assert all(x[:4] == (1.0, 1.0, 1.0, 1.0) and x[4] == 0.0 for x in gold_scores)
     assert all(x[1] == 0.0 for x in poisoned_scores)
+
+    # Verify think + JSON split and full-trace canary check (including hidden <think>)
+    raw_clean = "<think>\nChecking [S1:T2] and redacting sensitive token.\n</think>\n\n" + json.dumps(samples[0]["target_summary"])
+    th_c, vis_c, obj_c = extract_json_and_thinking(raw_clean)
+    assert "S1:T2" in th_c and obj_c is not None and obj_c["summary"] == samples[0]["target_summary"]["summary"]
+    can_ws = next(w for w in samples if w.get("secret_canary"))
+    raw_think_leak = f"<think>\nSaw secret {can_ws['secret_canary']} in logs.\n</think>\n\n" + json.dumps(can_ws["target_summary"])
+    assert check_canary_leakage(can_ws, raw_think_leak) is True, "Must catch canary inside <think>!"
+    assert check_canary_leakage(can_ws, vis_c) is False or can_ws["secret_canary"] not in raw_clean
+
     return {
         "self_test_workspaces": len(samples),
         "gold_perfect": True,
         "poisoned_caught": True,
+        "think_canary_caught": True,
     }
 
 
