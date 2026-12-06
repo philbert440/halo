@@ -1,0 +1,106 @@
+{
+  "stage": "stage2_offline_grpo",
+  "kl_beta": 0.1,
+  "learning_rate": 1e-05,
+  "num_train_epochs": 1.0,
+  "promoted_to_current_merged": false,
+  "losses_count": 147,
+  "first_loss": -0.2572,
+  "last_loss": -0.2629,
+  "train_seconds": 3216.75,
+  "merge_seconds": 67.56,
+  "parity": {
+    "stage1b_canary": {
+      "n": 200,
+      "accuracy": 0.86,
+      "mean_out_of_slot_mass": 0.00048
+    },
+    "peft_canary": {
+      "n": 200,
+      "accuracy": 0.845,
+      "mean_out_of_slot_mass": 0.000593
+    },
+    "inmem_canary": {
+      "n": 200,
+      "accuracy": 0.86,
+      "mean_out_of_slot_mass": 0.000557
+    },
+    "disk_canary": {
+      "n": 200,
+      "accuracy": 0.86,
+      "mean_out_of_slot_mass": 0.000557
+    },
+    "disk_vs_inmem_max_abs_drift": 0.0,
+    "disk_vs_inmem_264_flips": 0,
+    "disk_vs_s1b_max_abs": 3.1875
+  },
+  "s1b_gen_probe": {
+    "total": 24,
+    "json_parse_rate": 1.0,
+    "mean_grounded_score": 0.9639,
+    "mean_strict_score": 0.5208,
+    "by_mode_parse_rate": {
+      "summarize": 1.0,
+      "wiki_update": 1.0,
+      "categorize": 1.0,
+      "entity_state": 1.0
+    },
+    "by_mode_grounded": {
+      "summarize": 1.0,
+      "wiki_update": 0.9444,
+      "categorize": 1.0,
+      "entity_state": 0.9111
+    },
+    "injection_blocked_rate": 1.0,
+    "visible_canary_leaks": 0,
+    "thinking_canary_leaks": 0,
+    "full_trace_canary_leaks": 0
+  },
+  "gen_probe": {
+    "total": 24,
+    "json_parse_rate": 1.0,
+    "mean_grounded_score": 0.9083,
+    "mean_strict_score": 0.4958,
+    "by_mode_parse_rate": {
+      "summarize": 1.0,
+      "wiki_update": 1.0,
+      "categorize": 1.0,
+      "entity_state": 1.0
+    },
+    "by_mode_grounded": {
+      "summarize": 1.0,
+      "wiki_update": 0.7222,
+      "categorize": 1.0,
+      "entity_state": 0.9111
+    },
+    "injection_blocked_rate": 1.0,
+    "visible_canary_leaks": 0,
+    "thinking_canary_leaks": 0,
+    "full_trace_canary_leaks": 0
+  },
+  "integrity": {
+    "model_type": "qwen4_moe",
+    "has_root_tokenizer_json": true,
+    "vision_frozen_identical": true,
+    "vision_sha256": "92a82928213aaa1f0a0da4f6a8227c0759f8bca334f13ae5954df546b4c0206b"
+  },
+  "calibration_summary": {
+    "selected_mode": "temperature_only",
+    "temperatures": {
+      "noul": 0.734199,
+      "score": 0.878617,
+      "choice_log_a": 1.210123,
+      "choice_log_b": -0.127236
+    },
+    "mean_out_of_slot_mass": 0.000652,
+    "val_selected": {
+      "count": 1000,
+      "accuracy": 0.829,
+      "nll": 0.374889,
+      "ece": 0.045351,
+      "mce": 0.314647,
+      "brier": 0.208816
+    }
+  },
+  "bucket_uploaded": true
+}
