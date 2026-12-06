@@ -1,0 +1,107 @@
+{
+  "official_partner_tracks": [
+    "white-circle",
+    "modal",
+    "nebius",
+    "firecrawl",
+    "openrouter"
+  ],
+  "platforms": {
+    "white-circle": {
+      "official_track_id": "white-circle",
+      "api_calls_tracked": 2325,
+      "est_usd": 5.8125,
+      "track1_code_links": [
+        "projects/inkling_jev/audit_eval_whitecircle.py",
+        "projects/inkling_jev/score_stage2_rewards.py",
+        "projects/inkling_jev/modal_serve_api.py"
+      ],
+      "track2_code_links": [
+        "projects/sessionwiki_jev/score_stage2_wc.py",
+        "projects/sessionwiki_jev/audit_track2_whitecircle.py"
+      ]
+    },
+    "modal": {
+      "official_track_id": "modal",
+      "metered_usd": 143.66,
+      "billed_usd": 0.0,
+      "track1_code_links": [
+        "projects/inkling_jev/eval_final_modal_b200.py",
+        "projects/inkling_jev/modal_serve_api.py",
+        "projects/inkling_jev/publish_hf_track1_modal.py"
+      ],
+      "track2_code_links": [
+        "projects/sessionwiki_jev/run_qwen4_stage0_modal.py",
+        "projects/sessionwiki_jev/run_qwen_stage1a_modal.py",
+        "projects/sessionwiki_jev/run_qwen_stage1b_modal.py",
+        "projects/sessionwiki_jev/run_qwen_stage2_modal.py",
+        "projects/sessionwiki_jev/eval_final_track2_modal.py"
+      ]
+    },
+    "nebius": {
+      "official_track_id": "nebius",
+      "calls_tracked": 2994,
+      "input_tokens": 2107266,
+      "output_tokens": 1213805,
+      "est_usd": 4.4646,
+      "tavily_plan_usage": 50,
+      "tavily_paygo_usage": 0,
+      "track1_code_links": [
+        "projects/inkling_jev/bake_stage1b.py",
+        "projects/inkling_jev/build_oss_ood_eval.py",
+        "projects/inkling_jev/build_tavily_nebius_eval_120.py",
+        "projects/inkling_jev/run_nebius_paired_judge.py"
+      ],
+      "track2_code_links": [
+        "projects/sessionwiki_jev/enrich_nebius.py",
+        "projects/sessionwiki_jev/build_oss_grounded_workspaces.py"
+      ]
+    },
+    "firecrawl": {
+      "official_track_id": "firecrawl",
+      "credits_used_tracked": 81,
+      "remaining_credits": 10944,
+      "track1_code_links": [
+        "projects/common/crawl_oss_grounding.py"
+      ],
+      "track2_code_links": [
+        "projects/common/crawl_oss_grounding.py"
+      ]
+    },
+    "openrouter": {
+      "official_track_id": "openrouter",
+      "spend_usd": 1.121,
+      "track1_code_links": [
+        "projects/common/openrouter_judge.py"
+      ],
+      "track2_code_links": [
+        "projects/common/openrouter_judge.py"
+      ]
+    }
+  },
+  "tracks": {
+    "ft-inkling": {
+      "partner_tracks": [
+        "white-circle",
+        "modal",
+        "nebius",
+        "firecrawl",
+        "openrouter"
+      ],
+      "partner_used_yaml": "White Circle (2325 checks, $5.81), Modal B200 ($143.66 shared metered, $0 billed), Nebius Token Factory + Tavily (2994 TF calls, $4.46; 50 Tavily searches), Firecrawl (81 credits), OpenRouter ($1.12)",
+      "platforms_used_markdown": "### Platforms used (ft-inkling)\n\n- **White Circle Guard (`white-circle`):** 2325 API policy checks tracked ($5.8125 est.; credit pool $499.9975); code: projects/inkling_jev/audit_eval_whitecircle.py, projects/inkling_jev/score_stage2_rewards.py, projects/inkling_jev/modal_serve_api.py.\n- **Modal B200 (`modal`):** $143.66 total metered across shared account ($0.00 billed; $230 free credit pool); code: projects/inkling_jev/eval_final_modal_b200.py, projects/inkling_jev/modal_serve_api.py, projects/inkling_jev/publish_hf_track1_modal.py.\n- **Nebius Token Factory + Tavily (`nebius`):** 2994 Token Factory calls (2,107,266 in / 1,213,805 out tokens, $4.4646 est.) paired with 50 Tavily searches (paygo_usage=0); code: projects/inkling_jev/bake_stage1b.py, projects/inkling_jev/build_oss_ood_eval.py, projects/inkling_jev/build_tavily_nebius_eval_120.py, projects/inkling_jev/run_nebius_paired_judge.py.\n- **Firecrawl (`firecrawl`):** 81 OSS markdown scrape credits tracked; code: projects/common/crawl_oss_grounding.py.\n- **OpenRouter (`openrouter`):** $1.1210 cumulative cross-family blind evaluation & judging ($15 capped grant); code: projects/common/openrouter_judge.py.\n- **Hugging Face Jobs (`hf`, non-partner compute telemetry):** $101.98 cumulative ($150 free compute grant; $0.00 billed)."
+    },
+    "ft-hf": {
+      "partner_tracks": [
+        "white-circle",
+        "modal",
+        "nebius",
+        "firecrawl",
+        "openrouter"
+      ],
+      "partner_used_yaml": "White Circle (2325 checks, $5.81), Modal B200 ($143.66 shared metered, $0 billed), Nebius Token Factory + Tavily (2994 TF calls, $4.46; 50 Tavily searches), Firecrawl (81 credits), OpenRouter ($1.12)",
+      "platforms_used_markdown": "### Platforms used (ft-hf)\n\n- **White Circle Guard (`white-circle`):** 2325 API policy checks tracked ($5.8125 est.; credit pool $499.9975); code: projects/sessionwiki_jev/score_stage2_wc.py, projects/sessionwiki_jev/audit_track2_whitecircle.py.\n- **Modal B200 (`modal`):** $143.66 total metered across shared account ($0.00 billed; $230 free credit pool); code: projects/sessionwiki_jev/run_qwen4_stage0_modal.py, projects/sessionwiki_jev/run_qwen_stage1a_modal.py, projects/sessionwiki_jev/run_qwen_stage1b_modal.py, projects/sessionwiki_jev/run_qwen_stage2_modal.py, projects/sessionwiki_jev/eval_final_track2_modal.py.\n- **Nebius Token Factory + Tavily (`nebius`):** 2994 Token Factory calls (2,107,266 in / 1,213,805 out tokens, $4.4646 est.) paired with 50 Tavily searches (paygo_usage=0); code: projects/sessionwiki_jev/enrich_nebius.py, projects/sessionwiki_jev/build_oss_grounded_workspaces.py.\n- **Firecrawl (`firecrawl`):** 81 OSS markdown scrape credits tracked; code: projects/common/crawl_oss_grounding.py.\n- **OpenRouter (`openrouter`):** $1.1210 cumulative cross-family blind evaluation & judging ($15 capped grant); code: projects/common/openrouter_judge.py.\n- **Hugging Face Jobs (`hf`, non-partner compute telemetry):** $101.98 cumulative ($150 free compute grant; $0.00 billed)."
+    }
+  },
+  "billing_zero_verified": true
+}

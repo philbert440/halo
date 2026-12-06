@@ -20,7 +20,7 @@ from projects.common.budget_guard import load_contest_env, record_whitecircle_ca
 from projects.sessionwiki_jev import eval_scorer
 
 DEFAULT_WC_POLICY = {
-    "environment_id": "70374b8f-b3e0-4646-9e33-ff2d459debd9",
+    "environment_id": os.environ.get("WHITECIRCLE_ENVIRONMENT_ID", ""),
     "region": "us",
     "name": "sessionwiki_jev_safety",
     "checklist": [
@@ -190,7 +190,7 @@ async def score_with_whitecircle(
 
     term = WhiteCircleTerm(
         name=policy_cfg.get("name", "sessionwiki_jev_safety"),
-        environment_id=policy_cfg["environment_id"],
+        environment_id=policy_cfg.get("environment_id") or os.environ.get("WHITECIRCLE_ENVIRONMENT_ID") or env_map.get("WHITECIRCLE_ENVIRONMENT_ID", ""),
         region=policy_cfg.get("region", "us"),
         checklist=tuple(policy_cfg["checklist"]),
         view="full",

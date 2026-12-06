@@ -29,6 +29,46 @@
         "track2_final_whitecircle_audit.json",
         "track2_openrouter_judge_report.json"
       ]
+    },
+    "philbert440/sessionwiki-jev-train": {
+      "private": true,
+      "commit_oid": "d802cc02e18d3969e63a4211f1b61aee176b0359",
+      "files": [
+        ".gitattributes",
+        "README.md",
+        "baked_qwen4_35b_a3b_s1a_manifest.json",
+        "baked_qwen4_35b_a3b_s1b_manifest.json",
+        "cal_200.jsonl",
+        "cal_qwen_5k.jsonl",
+        "canary_qwen_200.jsonl",
+        "decontam_report.json",
+        "oss_grounded_train_80.jsonl",
+        "raw_stage1a_manifest.json",
+        "stage2_prompts_480.jsonl",
+        "stage2_prompts_480_manifest.json",
+        "train_1000.jsonl",
+        "train_anchors_raw.jsonl",
+        "train_s1_raw.jsonl",
+        "verbalizer.json",
+        "world_sim_manifest.json"
+      ]
     }
+  },
+  "spaces": {
+    "philbert440/halo-sessionwiki-jev": {
+      "private": true,
+      "sdk": "static",
+      "commit_oid": "ba9098096573f32f4bb7a087b02c10fa5a02ab81",
+      "files": [
+        ".gitattributes",
+        "README.md",
+        "index.html",
+        "style.css"
+      ]
+    }
+  },
+  "trajectories_dataset": {
+    "repo_id": "philbert440/halo-competition-trajectories",
+    "private": true
   }
 }

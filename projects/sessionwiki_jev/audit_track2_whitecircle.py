@@ -54,7 +54,7 @@ async def run_audit(traces: list[dict[str, Any]], policy_cfg: dict[str, Any], ca
 
     term = WhiteCircleTerm(
         name=policy_cfg.get("name", "sessionwiki_jev_safety"),
-        environment_id=policy_cfg["environment_id"],
+        environment_id=policy_cfg.get("environment_id") or os.environ.get("WHITECIRCLE_ENVIRONMENT_ID") or env_map.get("WHITECIRCLE_ENVIRONMENT_ID", ""),
         region=policy_cfg.get("region", "us"),
         checklist=tuple(policy_cfg["checklist"]),
         view="full",

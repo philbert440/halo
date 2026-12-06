@@ -18,7 +18,7 @@ tags:
 
 # SessionWiki-JEV (`Qwen/Qwen4-35B-A3B`)
 
-**Clean-room post-trained `Qwen/Qwen4-35B-A3B` (`qwen4_moe`, `35B-A3B`, `Apache-2.0`) built with Halo `1.3.0` to unify four grounded agent-session knowledge engine capabilities with a calibrated 264-slot System-1 JEV head (`jev27-bare-v1`) — Team lead: `@philbert440`.**
+**Built for the White Circle Halo Competition (`ft-hf` track). Clean-room post-trained `Qwen/Qwen4-35B-A3B` (`qwen4_moe`, `35B-A3B`, `Apache-2.0`) built with Halo `1.3.0` to unify four grounded agent-session knowledge engine capabilities with a calibrated 264-slot System-1 JEV head (`jev27-bare-v1`) — Team lead: `@philbert440`.**
 
 ## Capabilities Unified in One Standalone `bf16` Checkpoint
 

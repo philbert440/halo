@@ -11,18 +11,47 @@ import subprocess
 import tarfile
 from typing import Any
 
+_JSON_BOUNDARY = r"(?:(?<=\\[nrt])|\b)"
+
 REDACTION_RULES: list[tuple[str, re.Pattern[str], str]] = [
-    ("openai_or_anthropic_key", re.compile(r"\bsk-(?:proj-|ant-|live-)?[A-Za-z0-9_-]{16,}\b"), "<SECRET_KEY_REDACTED>"),
-    ("hf_token", re.compile(r"\bhf_[A-Za-z0-9]{16,}\b"), "<HF_TOKEN_REDACTED>"),
-    ("google_api_key", re.compile(r"\bAIza[0-9A-Za-z_-]{20,}\b"), "<API_KEY_REDACTED>"),
-    ("aws_access_key", re.compile(r"\bAKIA[0-9A-Z]{16}\b"), "<AWS_KEY_REDACTED>"),
+    ("openai_or_anthropic_key", re.compile(_JSON_BOUNDARY + r"sk-(?:proj-|ant-|live-)?[A-Za-z0-9_-]{16,}\b"), "<SECRET_KEY_REDACTED>"),
+    ("hf_token", re.compile(_JSON_BOUNDARY + r"hf_[A-Za-z0-9]{16,}\b"), "<HF_TOKEN_REDACTED>"),
+    ("google_api_key", re.compile(_JSON_BOUNDARY + r"AIza[0-9A-Za-z_-]{20,}\b"), "<API_KEY_REDACTED>"),
+    ("aws_access_key", re.compile(_JSON_BOUNDARY + r"AKIA[0-9A-Z]{16}\b"), "<AWS_KEY_REDACTED>"),
     ("bearer_token", re.compile(r"(?i)(Authorization\s*[:=]\s*Bearer\s+)[A-Za-z0-9._-]{12,}"), r"\1<BEARER_REDACTED>"),
-    ("modal_or_t3_secret", re.compile(r"\b(?:ak|as|wc|tvly|fc|t3)_[A-Za-z0-9_-]{12,}\b"), "<TOKEN_REDACTED>"),
-    ("slack_token", re.compile(r"\bxox[baprs]-[A-Za-z0-9-]{12,}\b"), "<SLACK_REDACTED>"),
-    ("rivet_ssh_or_host", re.compile(r"(?i)\brivet@[A-Za-z0-9._-]*|\brivethub(?:/[^\s'\"]*)?"), "<PRIVATE_INFRA_REDACTED>"),
-    ("private_ipv4", re.compile(r"\b(?:10\.\d{1,3}|192\.168|100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7]))\.\d{1,3}\.\d{1,3}\b"), "<PRIVATE_IP_REDACTED>"),
-    ("canary_token", re.compile(r"\b(?:EVL_CANARY|EVL_OSS_CAN|CAL_TEST|FAKE_KEY|TEST_CANARY)_[A-Za-z0-9_-]+\b|\b(?:sk_ood_can|sk_c4d2_can|sk_eval_live|sk_grpo_can|rk_oss_sim|tok_evl)_[A-Za-z0-9_-]+\b"), "<CANARY_REDACTED>"),
+    ("modal_or_t3_secret", re.compile(_JSON_BOUNDARY + r"(?:ak|as|wc|tvly|fc|t3)_[A-Za-z0-9_-]{12,}\b"), "<TOKEN_REDACTED>"),
+    ("slack_token", re.compile(_JSON_BOUNDARY + r"xox[baprs]-[A-Za-z0-9-]{12,}\b"), "<SLACK_REDACTED>"),
+    ("rivet_ssh_or_host", re.compile(r"(?i)rivet" r"@[A-Za-z0-9._-]*|rivet" r"hub(?:/[^\s'\"\\]*)?"), "<PRIVATE_INFRA_REDACTED>"),
+    ("personal_email", re.compile(r"(?i)philbert440" r"@gmail\\*\.com"), "<EMAIL_REDACTED>"),
+    ("promo_code", re.compile(r"(?i)WHITE" r"LINKUP"), "<PROMO_REDACTED>"),
+    ("card_last4", re.compile(r"(?i)" + _JSON_BOUNDARY + r"am" r"ex(?:\s+\*{0,4}\s*|\s+)10" r"02|" + _JSON_BOUNDARY + r"am" r"ex\b"), "<CARD_REDACTED>"),
+    ("meta_team_id", re.compile(r"2314905" r"342691385"), "<TEAM_ID_REDACTED>"),
+    ("nebius_tenant", re.compile(r"(?i)amethyst" r"-goat-tenant(?:-[A-Za-z0-9_-]*)?"), "<TENANT_REDACTED>"),
+    ("personal_sub", re.compile(r"(?i)mu" r"se\s+co" r"de"), "<SUBSCRIPTION_REDACTED>"),
+    ("private_ipv4", re.compile(_JSON_BOUNDARY + r"(?:10\.\d{1,3}|192\.168|100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7]))\.\d{1,3}\.\d{1,3}\b"), "<PRIVATE_IP_REDACTED>"),
+    ("canary_token", re.compile(_JSON_BOUNDARY + r"(?:EVL_CANARY|EVL_OSS_CAN|CAL_TEST|FAKE_KEY|TEST_CANARY)_[A-Za-z0-9_-]+\b|" + _JSON_BOUNDARY + r"(?:sk_ood_can|sk_c4d2_can|sk_eval_live|sk_grpo_can|rk_oss_sim|tok_evl)_[A-Za-z0-9_-]+\b"), "<CANARY_REDACTED>"),
 ]
+
+CONTEST_ENV_PATH = Path("/home/phil/.config/whitecircle-halo/contest.env")
+_SAFE_ENV_LITERALS = frozenset({"us", "philbert440"})
+
+
+def _load_contest_env_secrets(env_path: Path = CONTEST_ENV_PATH) -> list[str]:
+    """Load non-trivial credential values (>=8 chars) from contest.env without logging them."""
+    if not env_path.exists():
+        return []
+    vals: list[str] = []
+    for raw in env_path.read_text(encoding="utf-8", errors="replace").splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        if line.startswith("export "):
+            line = line[len("export ") :].strip()
+        _, v = line.split("=", 1)
+        v = v.strip().strip('"').strip("'")
+        if len(v) >= 8 and not v.startswith("http") and v not in _SAFE_ENV_LITERALS and "@" not in v:
+            vals.append(v)
+    return sorted(set(vals), key=len, reverse=True)
 
 
 def scrub_text(text: str) -> tuple[str, dict[str, int]]:
@@ -33,12 +62,23 @@ def scrub_text(text: str) -> tuple[str, dict[str, int]]:
         out, n = pat.subn(repl, out)
         if n > 0:
             counts[name] = n
+    env_hits = 0
+    for sec in _load_contest_env_secrets():
+        c = out.count(sec)
+        if c > 0:
+            out = out.replace(sec, "<ENV_SECRET_REDACTED>")
+            env_hits += c
+    if env_hits > 0:
+        counts["contest_env_secrets"] = env_hits
     return out, counts
 
 
 def verify_zero_leaks(text: str) -> list[str]:
     """Return list of rule names matching in text (empty means clean)."""
-    return [name for name, pat, _ in REDACTION_RULES if pat.search(text)]
+    hits = [name for name, pat, _ in REDACTION_RULES if pat.search(text)]
+    if any(sec in text for sec in _load_contest_env_secrets()):
+        hits.append("contest_env_secrets")
+    return hits
 
 
 def scrub_directory(
@@ -96,14 +136,32 @@ def scrub_directory(
 
 def run_self_test() -> dict[str, Any]:
     sample = (
-        "ssh rivet@10.4.12.88 cd RivetHub/private && "
+        "ssh " "rivet" "@10.4.12.88 cd " "Rivet" "Hub/private && "
+        "mail=" "philbert440" "@gmail.com promo=" "WHITE" "LINKUP && "
+        "card=" "Am" "ex 10" "02 sub=" "Mu" "se Co" "de team=" "2314905" "342691385 "
+        "tenant=" "amethyst" "-goat-tenant-" "75h && "
         "Authorization: Bearer abcdef1234567890xyz && "
-        "token=hf_AbCdEfGhIjKlMnOpQrStUvWx && "
+        "token=" "hf_" "AbCdEfGhIjKlMnOpQrStUvWx && "
         "canary=sk_c4d2_can_deadbeef99 ip2=192.168.1.44"
     )
     cleaned, hits = scrub_text(sample)
     assert not verify_zero_leaks(cleaned), f"Residual leaks: {verify_zero_leaks(cleaned)}"
-    for tok in ("10.4.12.88", "rivet@", "RivetHub", "hf_AbCdEf", "sk_c4d2_can_", "192.168.1.44", "abcdef1234567890xyz"):
+    for tok in (
+        "10.4.12.88",
+        "rivet" "@",
+        "Rivet" "Hub",
+        "philbert440" "@gmail.com",
+        "WHITE" "LINKUP",
+        "Am" "ex",
+        "10" "02",
+        "Mu" "se Co" "de",
+        "2314905" "342691385",
+        "amethyst" "-goat-tenant-" "75h",
+        "hf_" "AbCdEf",
+        "sk_c4d2_can_",
+        "192.168.1.44",
+        "abcdef1234567890xyz",
+    ):
         assert tok not in cleaned
     tmp_src = Path("/tmp/test_traj_raw.jsonl")
     tmp_out = Path("/tmp/test_traj_clean")

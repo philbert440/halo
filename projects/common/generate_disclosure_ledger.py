@@ -9,7 +9,7 @@ from typing import Any
 
 from projects.common import budget_guard
 
-OFFICIAL_PARTNER_TRACKS = ("white-circle", "modal", "nebius", "firecrawl", "openrouter", "lovable")
+OFFICIAL_PARTNER_TRACKS = ("white-circle", "modal", "nebius", "firecrawl", "openrouter")
 
 
 def build_disclosure_bundle(*, spend_ledger_path: Path | None = None) -> dict[str, Any]:
@@ -90,12 +90,6 @@ def build_disclosure_bundle(*, spend_ledger_path: Path | None = None) -> dict[st
             "track1_code_links": ["projects/common/openrouter_judge.py"],
             "track2_code_links": ["projects/common/openrouter_judge.py"],
         },
-        "lovable": {
-            "official_track_id": "lovable",
-            "role": "Interactive public writeup and System-1/agent showcase",
-            "track1_code_links": ["competition/SUBMISSION.md"],
-            "track2_code_links": ["competition/SUBMISSION.md"],
-        },
     }
 
     assert tuple(platforms.keys()) == OFFICIAL_PARTNER_TRACKS
@@ -111,7 +105,6 @@ def build_disclosure_bundle(*, spend_ledger_path: Path | None = None) -> dict[st
             f"- **Nebius Token Factory + Tavily (`nebius`):** {platforms['nebius']['calls_tracked']} Token Factory calls ({platforms['nebius']['input_tokens']:,} in / {platforms['nebius']['output_tokens']:,} out tokens, ${platforms['nebius']['est_usd']:.4f} est.) paired with {platforms['nebius']['tavily_plan_usage']} Tavily searches (paygo_usage={platforms['nebius']['tavily_paygo_usage']}); code: {', '.join(platforms['nebius'][link_field])}.",
             f"- **Firecrawl (`firecrawl`):** {platforms['firecrawl']['credits_used_tracked']} OSS markdown scrape credits tracked; code: {', '.join(platforms['firecrawl'][link_field])}.",
             f"- **OpenRouter (`openrouter`):** ${platforms['openrouter']['spend_usd']:.4f} cumulative cross-family blind evaluation & judging ($15 capped grant); code: {', '.join(platforms['openrouter'][link_field])}.",
-            f"- **Lovable (`lovable`):** Public writeup and demo hosting.",
             f"- **Hugging Face Jobs (`hf`, non-partner compute telemetry):** ${hf_spent:.2f} cumulative ($150 free compute grant; $0.00 billed).",
         ]
         yaml_used = (
@@ -119,8 +112,7 @@ def build_disclosure_bundle(*, spend_ledger_path: Path | None = None) -> dict[st
             f"Modal B200 (${platforms['modal']['metered_usd']:.2f} shared metered, $0 billed), "
             f"Nebius Token Factory + Tavily ({platforms['nebius']['calls_tracked']} TF calls, ${platforms['nebius']['est_usd']:.2f}; {platforms['nebius']['tavily_plan_usage']} Tavily searches), "
             f"Firecrawl ({platforms['firecrawl']['credits_used_tracked']} credits), "
-            f"OpenRouter (${platforms['openrouter']['spend_usd']:.2f}), "
-            f"Lovable (public showcase)"
+            f"OpenRouter (${platforms['openrouter']['spend_usd']:.2f})"
         )
         return {
             "partner_tracks": list(OFFICIAL_PARTNER_TRACKS),
@@ -147,6 +139,8 @@ def run_self_test() -> dict[str, Any]:
         assert "Platforms used" in bundle["tracks"][t]["platforms_used_markdown"]
         assert "Linkup" not in bundle["tracks"][t]["partner_used_yaml"]
         assert "Meta" not in bundle["tracks"][t]["partner_used_yaml"]
+        assert "Lovable" not in bundle["tracks"][t]["partner_used_yaml"]
+        assert "lovable" not in bundle["tracks"][t]["partner_tracks"]
     return {"status": "self_test_passed", "tracks": list(bundle["tracks"].keys()), "billing_zero": bundle["billing_zero_verified"]}
 
 
