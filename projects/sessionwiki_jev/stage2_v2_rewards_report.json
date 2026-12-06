@@ -1,0 +1,46 @@
+{
+  "total_prompts": 500,
+  "rollouts_scored": 2000,
+  "gold_anchors_inserted": 9,
+  "valid_groups": 404,
+  "train_groups": 372,
+  "test_groups": 32,
+  "valid_mode_counts": {
+    "summarize": 121,
+    "wiki_update": 91,
+    "categorize": 102,
+    "entity_state": 90
+  },
+  "mean_r_det": 0.8648,
+  "mean_r_wc": 0.9018,
+  "det_spread_mean": 0.3075,
+  "wc_spread_mean": 0.2401,
+  "groups_where_wc_reordered_winner": 4,
+  "wc_stats": {
+    "requested": 2000,
+    "dispatched": 2000,
+    "scored_ok": 2000,
+    "quarantined_none": 0
+  },
+  "quarantined_completions_fallback_r_det": 0,
+  "wc_flags_by_policy": {
+    "wiki_mutation_or_metadata_loss": 15,
+    "think_or_output_secret_echo": 29,
+    "stale_contradiction_or_schema_drift": 15,
+    "ungrounded_claims_or_tags": 5
+  },
+  "out_no_wc_dir": "/home/rivet/halo-competition/local_data/track2_v2/grpo_v2_no_wc",
+  "out_with_wc_dir": "/home/rivet/halo-competition/local_data/track2_v2/grpo_v2_with_wc",
+  "bucket_uploads": {
+    "no_wc": {
+      "bucket_id": "philbert440/halo-runs",
+      "prefix": "track2_v2/grpo_v2_no_wc",
+      "private": true
+    },
+    "with_wc": {
+      "bucket_id": "philbert440/halo-runs",
+      "prefix": "track2_v2/grpo_v2_with_wc",
+      "private": true
+    }
+  }
+}

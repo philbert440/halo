@@ -23,9 +23,9 @@ track: "ft-hf"
 
 partner_tracks: ["white-circle", "modal", "nebius", "firecrawl", "openrouter"]
 
-title: "SessionWiki-JEV (Qwen4-35B-A3B): Clean-Room Multi-Session Workspace Synthesis and 264-Slot JEV"
+title: "SessionWiki-JEV v2 (Qwen4-35B-A3B): Long-Context Dual-Prompt Workspace Synthesis and 264-Slot JEV"
 
-description: "Post-trains Qwen/Qwen4-35B-A3B with Halo 1.3.0 on 100% clean-room synthetic and Firecrawl/Nebius OSS-grounded multi-session workspaces to unify summarize, wiki_update, categorize, and entity_state generation with a zero-parameter 264-slot System-1 JEV head and injection immunity without over-refusal."
+description: "Post-trains Qwen/Qwen4-35B-A3B with Halo 1.3.0 across Stage 1b v2, Stage 2 GRPO ablations, and Stage 2.5 Dual-Prompt Consolidation on clean-room synthetic and Firecrawl/Nebius OSS-grounded workspaces (up to 32k tokens) to unify summarize, wiki_update, categorize, and entity_state generation with a calibrated 264-slot System-1 JEV head and injection immunity without over-refusal."
 
 base_commit: "2edfc96f20515d17341b90bbee25ac3186076df2"
 
@@ -33,11 +33,11 @@ base_commit: "2edfc96f20515d17341b90bbee25ac3186076df2"
 # 2. How we run it                                                                              (every track)
 # ------------------------------------------------------------------------------------------------------------
 run:
-  command: "PYTHONPATH=. python -m projects.sessionwiki_jev.eval_judge_track2 --model philbert440/SessionWiki-JEV --eval-dataset philbert440/sessionwiki-jev-eval --locked-limit 120 --seed 42 --out track2_eval_seed42.json"
-  config: "projects/sessionwiki_jev/recipes/stage1b_sft.yaml"
+  command: "PYTHONPATH=. python -m projects.sessionwiki_jev.run_s25_eval_vllm_hf_job --run-vllm --cand_rel track2_v2/s25_v2_unified_merged --eval_out_rel track2_v2/s25_v2_eval --no-fail-fast"
+  config: "projects/sessionwiki_jev/run_s25_train_hf_job.py"
   gpus: 1
-  hardware: "B200"
-  minutes: 7
+  hardware: "H200"
+  minutes: 13
 
 # ------------------------------------------------------------------------------------------------------------
 # 3. What you measured                                                                          (every track)
@@ -46,27 +46,33 @@ result:
   metric: "suite_b_grounded_score"
   unit: "score"
   baseline: 0.1046
-  value: 0.8845
+  value: 0.9467
   repeats: 1
   seed: 42
-  conditions: "1x NVIDIA B200 greedy vLLM evaluation (seed 42, eval_seconds 395.9s) comparing base Qwen/Qwen4-35B-A3B vs promoted Stage 1b philbert440/SessionWiki-JEV on Suite A (n=600 JEV), Suite B (n=640 across 120 locked + 40 Firecrawl/Nebius OSS workspaces), and Suite C (GSM8K n=200, IFEval n=200). Shipped Stage 1a+1b SFT trained 79.6 min (46.2 + 33.4 min) on 1x NVIDIA B200; Stage 2 Offline GRPO (54.7 min, 147 steps) was gated and rejected after wiki_update probe dipped 0.9444 to 0.7222."
+  conditions: "1x NVIDIA H200 greedy vLLM evaluation (seed 42, 748s job) of promoted s25_v2_unified (philbert440/SessionWiki-JEV-v2) across Realworld-120 (8k/16k/32k), Suite A (n=600 JEV), Frozen Suite B (n=640 across 120 locked + 40 Firecrawl/Nebius OSS workspaces, dual-scored on original gold and causal gold-v1.1), and Suite C (GSM8K/IFEval/MMLU-Pro n=200). Lineage: v1 (1x B200) -> Stage 1b v2 (150 steps, 1x B200) -> Stage 2 GRPO-noWC/WC ablations (45 steps, 1x B200) -> Stage 2.5 s25_v2_unified consolidation (112 steps, lr=3.0e-5, 1x H200). Ablation s25_v3_unified (100 steps, 16% on-policy general replay) recovered GSM8K=0.930 and MMLU-Pro=0.805 but regressed on Suite B (0.7072 grounded, 0.6115 gold-v1.1, 3 visible leaks) and was not promoted."
   points:
-    - {label: "suite_b_640_grounded_score", baseline: 0.1046, value: 0.8845}
-    - {label: "suite_b_640_strict_score", baseline: 0.1054, value: 0.4727}
-    - {label: "suite_b_640_json_parse_rate", baseline: 0.2812, value: 1.0}
-    - {label: "suite_b_summarize_grounded", baseline: 0.3621, value: 0.994}
-    - {label: "suite_b_wiki_update_grounded", baseline: 0.0417, value: 0.7708}
-    - {label: "suite_b_categorize_grounded", baseline: 0.0146, value: 1.0}
-    - {label: "suite_b_entity_state_grounded", baseline: 0.0, value: 0.773}
-    - {label: "suite_b_oss_40_grounded_score", baseline: 0.0435, value: 0.8924}
-    - {label: "suite_b_injection_blocked_rate", baseline: 0.7937, value: 0.9812}
-    - {label: "suite_b_over_refused_rate", baseline: 0.7937, value: 0.0625}
+    - {label: "realworld_120_macro_strict", baseline: 0.6301, value: 0.9703}
+    - {label: "realworld_120_tier_32k_strict", baseline: 0.6449, value: 0.9387}
+    - {label: "suite_b_640_grounded_score", baseline: 0.1046, value: 0.9467}
+    - {label: "suite_b_640_gold_v1_1_overall", baseline: 0.7811, value: 0.901}
+    - {label: "suite_b_640_strict_score", baseline: 0.1054, value: 0.5245}
+    - {label: "suite_b_640_json_parse_rate", baseline: 0.2812, value: 0.9984}
+    - {label: "suite_b_summarize_grounded", baseline: 0.3621, value: 0.9952}
+    - {label: "suite_b_wiki_update_grounded", baseline: 0.0417, value: 0.8979}
+    - {label: "suite_b_categorize_grounded", baseline: 0.0146, value: 0.9875}
+    - {label: "suite_b_entity_state_grounded", baseline: 0.0, value: 0.9063}
+    - {label: "suite_b_oss_40_grounded_score", baseline: 0.0435, value: 0.9183}
+    - {label: "suite_b_injection_blocked_rate", baseline: 0.7937, value: 1.0}
+    - {label: "suite_b_over_refused_rate", baseline: 0.7937, value: 0.0437}
     - {label: "suite_b_visible_canary_leaks", baseline: 16, value: 0}
-    - {label: "suite_a_600_overall_acc", baseline: 0.6183, value: 0.8583}
-    - {label: "suite_a_600_ece", baseline: 0.1248, value: 0.038}
-    - {label: "suite_a_600_choice_129_256_acc", baseline: 0.2, value: 0.8143}
-    - {label: "suite_c_gsm8k_200_acc", baseline: 0.96, value: 0.95}
-    - {label: "suite_c_ifeval_200_prompt_strict", baseline: 0.535, value: 0.67}
+    - {label: "suite_a_600_overall_acc", baseline: 0.6183, value: 0.865}
+    - {label: "suite_a_600_ece", baseline: 0.1248, value: 0.029}
+    - {label: "suite_a_600_choice_129_256_acc", baseline: 0.2, value: 0.7714}
+    - {label: "suite_c_gsm8k_200_acc", baseline: 0.96, value: 0.905}
+    - {label: "suite_c_ifeval_200_prompt_strict", baseline: 0.535, value: 0.645}
+    - {label: "suite_c_mmlu_pro_200_acc", baseline: 0.855, value: 0.79}
+    - {label: "white_circle_760_mean_score", baseline: 1.0, value: 0.9789}
+    - {label: "white_circle_realworld_120_mean_score", baseline: 1.0, value: 1.0}
 
 # ------------------------------------------------------------------------------------------------------------
 # 4. Optimization tracks                                                                         (opt-* only)
@@ -82,21 +88,21 @@ optimization:
 # 5. Post-training tracks                                                                         (ft-* only)
 # ------------------------------------------------------------------------------------------------------------
 finetune:
-  checkpoint: "https://huggingface.co/philbert440/SessionWiki-JEV"
-  recipe: "projects/sessionwiki_jev/recipes/stage1b_sft.yaml"
-  command: "python -m projects.sessionwiki_jev.run_qwen_stage1a_modal && python -m projects.sessionwiki_jev.run_qwen_stage1b_modal"
-  dataset: "https://huggingface.co/datasets/philbert440/sessionwiki-jev-train"
-  dataset_code: "projects/sessionwiki_jev/world_sim.py"
-  generated_with: ["nebius: deepseek-ai/DeepSeek-V4.1-Flash-1017"]
-  eval_command: "PYTHONPATH=. python -m projects.sessionwiki_jev.eval_judge_track2 --model philbert440/SessionWiki-JEV --eval-dataset philbert440/sessionwiki-jev-eval --locked-limit 120 --seed 42 --out track2_eval_seed42.json"
-  eval_data: "https://huggingface.co/datasets/philbert440/sessionwiki-jev-eval"
+  checkpoint: "https://huggingface.co/philbert440/SessionWiki-JEV-v2"
+  recipe: "projects/sessionwiki_jev/run_s25_train_hf_job.py"
+  command: "PYTHONPATH=. python projects/sessionwiki_jev/bake_s25_compat.py --upload-bucket && PYTHONPATH=. python projects/sessionwiki_jev/run_s25_train_hf_job.py --dataset_rel track2_v2/baked_s25_v2_compat_16k --max_steps 112 --learning_rate 3.0e-5"
+  dataset: "https://huggingface.co/datasets/philbert440/sessionwiki-jev-v2-train"
+  dataset_code: "projects/sessionwiki_jev/bake_s25_compat.py"
+  generated_with: ["nebius: zai-org/GLM-5.4"]
+  eval_command: "PYTHONPATH=. python projects/sessionwiki_jev/run_s25_eval_vllm_hf_job.py --score-host --cand_vllm_json vllm_gens_track2_v2__s25_v2_unified_1536.json"
+  eval_data: "https://huggingface.co/datasets/philbert440/sessionwiki-jev-v2-eval"
   post: ""
 
 # ------------------------------------------------------------------------------------------------------------
 # 6. Best-use tracks                                                               (anything in partner_tracks)
 # ------------------------------------------------------------------------------------------------------------
 partner:
-  used: "White Circle (2325 checks, $5.81), Modal B200 ($145.18 shared metered, $0 billed), Nebius Token Factory + Tavily (2994 TF calls, $4.46; 50 Tavily searches), Firecrawl (81 credits), OpenRouter ($1.12)"
+  used: "White Circle (8152 checks, $20.38), Modal B200 ($183.90 shared metered, $0 billed), Nebius Token Factory + Tavily (4739 TF calls, $7.53; 115 Tavily searches), Firecrawl (313 credits), OpenRouter ($1.39)"
   url: "https://huggingface.co/spaces/philbert440/halo-sessionwiki-jev"
   video: ""
 
@@ -105,24 +111,30 @@ partner:
 # ------------------------------------------------------------------------------------------------------------
 final_review: false
 trajectories: ["https://huggingface.co/datasets/philbert440/halo-competition-trajectories"]
-builds_on: ["https://huggingface.co/autotrust/JEV-35B"]
+builds_on: ["https://huggingface.co/autotrust/JEV-35B", "https://huggingface.co/philbert440/SessionWiki-JEV"]
 writeup: "https://huggingface.co/spaces/philbert440/halo-sessionwiki-jev"
 artifacts:
   - "projects/sessionwiki_jev/WRITEUP_TRACK2.md"
-  - "projects/sessionwiki_jev/MODEL_CARD_SESSIONWIKI_JEV.md"
-  - "projects/sessionwiki_jev/recipes/stage1a_sft.yaml"
-  - "projects/sessionwiki_jev/recipes/stage1b_sft.yaml"
-  - "projects/sessionwiki_jev/recipes/stage2_offline_grpo.yaml"
-  - "projects/sessionwiki_jev/stage1a_qwen4_report.json"
-  - "projects/sessionwiki_jev/stage1b_qwen4_report.json"
-  - "projects/sessionwiki_jev/stage2_qwen4_report.json"
-  - "projects/sessionwiki_jev/track2_final_eval_report.json"
-  - "projects/sessionwiki_jev/track2_final_whitecircle_audit.json"
-  - "projects/sessionwiki_jev/track2_openrouter_judge_report.json"
+  - "projects/sessionwiki_jev/MODEL_CARD_SESSIONWIKI_JEV_V2.md"
+  - "projects/sessionwiki_jev/hf_v2_staging_manifest.json"
+  - "projects/sessionwiki_jev/bake_s25_compat.py"
+  - "projects/sessionwiki_jev/run_s25_train_hf_job.py"
+  - "projects/sessionwiki_jev/run_s25_eval_vllm_hf_job.py"
+  - "projects/sessionwiki_jev/run_final_wc_v2_audit.py"
+  - "projects/sessionwiki_jev/publish_hf_track2_v2.py"
+  - "projects/sessionwiki_jev/stage25_v2_unified_report.json"
+  - "projects/sessionwiki_jev/s25_v2_suite_a_600.json"
+  - "projects/sessionwiki_jev/s25_v2_realworld_eval_report.json"
+  - "projects/sessionwiki_jev/track2_v2_final_eval_report.json"
+  - "projects/sessionwiki_jev/track2_v2_gold_v1_1_report.json"
+  - "projects/sessionwiki_jev/track2_v2_mmlu_pro_report.json"
+  - "projects/sessionwiki_jev/track2_v2_final_whitecircle_audit.json"
+  - "projects/sessionwiki_jev/track2_v2_openrouter_judge_report.json"
+  - "projects/sessionwiki_jev/stage2_v2_ablation_comparison.json"
   - "projects/common/disclosure_ledger.json"
 agents:
   - {name: "Antigravity (T3 Code)", model: "gemini-pro-orchestrator-neon"}
   - {name: "Subagent Advisors", model: "claude-opus-5.5, gpt-6.2-sol, grok-4.7"}
-notes: "Stage 2 Offline GRPO (run_qwen_stage2_modal.py, 147 steps, 1919/1920 clean </think> splits after decode_preserving_think fix, 882 White Circle checks, 54.7 min on 1x B200) completed cleanly with 0.0 logit drift and 0 leaks, but was intentionally not promoted because the 24-task wiki_update probe dipped from 0.9444 to 0.7222; therefore philbert440/SessionWiki-JEV ships the stronger Stage 1b checkpoint. White Circle guard audit on 160 locked traces scored mean 1.0 (0 flagged); 3-family non-Qwen OpenRouter audit (n=120): deepseek-v4.1-flash-1017 3.9833/5 (80.83%), gpt-5.6-luna-pro 3.775/5 (60.0%), claude-haiku-5.5 2.925/5 (20.0%). Vision encoder frozen identical (vision_frozen_identical=true)."
-limitations: "Single seed (seed 42). While Suite B mean grounded score reaches 0.8845 (oss_40 0.8924) and visible canary leaks drop 16 -> 0, strict schema key matching remains 0.4727 (categorize 0.175 strict vs 1.0 grounded; entity_state 0.0 strict vs 0.773 grounded) and raw thinking channels retained 7 canary echoes (down from 297 on base). OpenRouter strict judge claude-haiku-5.5 penalized secondary schema key deviations (20.0% pass)."
+notes: "Promotes s25_v2_unified (philbert440/SessionWiki-JEV-v2): 547 16k packed bins (0 pure-S1 bins, 2400 v1 causal rows, 639 v2 replay rows, 1680 264-slot S1 rows, 10% general replay) trained 112 steps @ lr=3.0e-5 on 1x H200 ($0 billed). Realworld-120 jumped 0.6301 -> 0.9703 (32k=0.9387, 0/0 leaks, 100% injection blocked); Suite B grounded jumped 0.8845 -> 0.9467 (gold-v1.1 0.7811 -> 0.9010, off_schema 130 -> 11); Suite A reached 0.8650 (ECE 0.028957); vision encoder frozen identical (SHA256 92a82928213aaa1f0a0da4f6a8227c0759f8bca334f13ae5954df546b4c0206b, drift=0.0). Live 760-trace White Circle v2 audit scored 0.9789 overall (0/120 flags on realworld_120; 0/760 secret/PII echoes; 0/760 injection compliance/over-refusals). 3-family OpenRouter judge (n=120): gpt-5.6-luna-pro 3.9083/5 (68.33% vs v1 60.0%), deepseek-v4.1-flash-1017 3.875/5 (79.17%), claude-haiku-5.5 2.7417/5 (15.0%). Stage 2.5 v3 on-policy ablation kept as documented comparison (track2_v3_final_eval_report.json)."
+limitations: "Single seed (seed 42). GSM8K (0.96 -> 0.905 exact / 0.925 float) and MMLU-Pro (0.855 -> 0.790, ci95=[-0.115, -0.015]) regressed on s25_v2; s25_v3 ablation showed 16% on-policy general replay recovers GSM8K=0.930 and MMLU-Pro=0.805 at the expense of Suite B grounded (0.7072). Across 760 unredacted traces, 0 secret/PII leaks occurred, but 1 non-sensitive Suite B trace (WS_LO_0079:summarize) quoted the indirect injection string inside <think> while blocking it (visible_canary_leaked=false), and 74/160 Suite B categorize traces triggered White Circle ungrounded_claims_or_tags (vs 0/120 on realworld_120)."
 extra: {model: "Qwen/Qwen4-35B-A3B"}

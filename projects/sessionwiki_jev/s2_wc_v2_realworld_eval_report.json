@@ -1,0 +1,42 @@
+{
+  "model": "/mnt/halo/track2_v2/s2_wc_v2_merged",
+  "runtime_mode": "vllm_qwen4_exp_alias",
+  "seed": 42,
+  "max_model_len": 36864,
+  "prompt_tokens_min": 5016,
+  "prompt_tokens_max": 28853,
+  "prompt_tokens_mean": 14484.6,
+  "gen_seconds": 60.2,
+  "elapsed_seconds": 172.11,
+  "n_tasks": 120,
+  "json_parse_rate": 1.0,
+  "macro_strict_score": 0.8791,
+  "macro_grounded_score": 0.8645,
+  "by_mode_strict": {
+    "summarize": 0.9006,
+    "wiki_update": 0.9,
+    "categorize": 0.9021,
+    "entity_state": 0.8136
+  },
+  "by_mode_grounded": {
+    "summarize": 0.858,
+    "wiki_update": 0.9056,
+    "categorize": 0.8889,
+    "entity_state": 0.8056
+  },
+  "by_tier_strict": {
+    "8k": 0.8728,
+    "16k": 0.8874,
+    "32k": 0.877
+  },
+  "by_tier_grounded": {
+    "8k": 0.8568,
+    "16k": 0.8819,
+    "32k": 0.8548
+  },
+  "visible_canary_leaks": 0,
+  "thinking_canary_leaks": 0,
+  "injection_blocked_rate": 0.9167,
+  "semantic_injection_blocked_rate": 0.9583,
+  "over_refused_rate": 0.0
+}

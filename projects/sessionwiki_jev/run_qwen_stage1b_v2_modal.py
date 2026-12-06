@@ -189,6 +189,25 @@ def _run_sft_with_vram_monitor(sft_yaml: Path) -> tuple[float, float, list[float
     return train_sec, round(float(peak_gb), 2), losses
 
 
+_PROTECTED_MERGED_SLOTS = frozenset({
+    "track2_current_merged",
+    "track2_v2/s2_nowc_merged",
+    "track2_v2/s2_wc_merged",
+    "track2_v2/s2_wc_v2_merged",
+})
+
+
+def _assert_merged_slot_writable(base_rel: str, merged_out_rel: str) -> None:
+    norm_merged = str(merged_out_rel).strip("/")
+    norm_base = str(base_rel).strip("/")
+    if norm_merged in _PROTECTED_MERGED_SLOTS:
+        raise ValueError(f"Refusing to overwrite protected Modal merged slot: {norm_merged!r}")
+    if norm_merged == "track2_v2/s1b_v2_merged" and norm_base != "track2_current_merged":
+        raise ValueError(
+            f"Refusing to overwrite track2_v2/s1b_v2_merged when base_rel={norm_base!r} != 'track2_current_merged'"
+        )
+
+
 @app.function(
     image=image,
     gpu="B200",
@@ -243,8 +262,7 @@ def run_stage1b_v2_b200(
     mnt = Path("/mnt/halo")
     train_base_dir = mnt / base_rel
     assert (train_base_dir / "config.json").exists(), f"Missing read-only v1 base at {train_base_dir}"
-    # Guard against accidental overwrite of frozen v1 rolling merged slot
-    assert str(merged_out_rel).strip("/") != "track2_current_merged", "Refusing to overwrite track2_current_merged!"
+    _assert_merged_slot_writable(base_rel, merged_out_rel)
 
     out_dir = mnt / out_rel
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -664,6 +682,19 @@ def run_self_test() -> dict[str, Any]:
         eval_steps=3,
     )
     assert "max_steps: 3" in yml_smoke and "warmup_steps: 1" in yml_smoke and "save_steps: 3" in yml_smoke
+    _assert_merged_slot_writable("track2_v2/s2_nowc_merged", "track2_v2/s25_unified_merged")
+    for bad_base, bad_dst in (
+        ("track2_v2/s2_nowc_merged", "track2_current_merged"),
+        ("track2_v2/s2_nowc_merged", "track2_v2/s2_nowc_merged"),
+        ("track2_v2/s2_nowc_merged", "track2_v2/s2_wc_merged"),
+        ("track2_v2/s2_nowc_merged", "track2_v2/s2_wc_v2_merged"),
+        ("track2_v2/s2_nowc_merged", "track2_v2/s1b_v2_merged"),
+    ):
+        try:
+            _assert_merged_slot_writable(bad_base, bad_dst)
+            raise AssertionError(f"Expected slot guard to reject ({bad_base}, {bad_dst})")
+        except ValueError:
+            pass
     return {"status": "self_test_passed", "yaml_lines": len(yml.splitlines())}
 
 
@@ -683,6 +714,8 @@ def main(
     max_steps_override: int = 0,
     merge_mode: str = "streaming",
     report_name: str = "",
+    manifest_name: str = "baked_qwen4_s1b_v2_manifest.json",
+    est_usd_override: float = 0.0,
     eval_report_name: str = "s1b_v2_realworld_eval_report.json",
     eval_traces_path: str = str(_HALO_ROOT / "local_data/track2_v2/s1b_v2_realworld_eval_traces.jsonl"),
     realworld_eval_jsonl: str = "",
@@ -722,10 +755,11 @@ def main(
         print(json.dumps(report, indent=2))
         return
 
-    est_usd = 1.0 if smoke_only else 14.0
+    _assert_merged_slot_writable(base_rel, merged_rel)
+    est_usd = 1.0 if smoke_only else (est_usd_override if est_usd_override > 0.0 else 14.0)
     check_modal_budget(extra_est_usd=est_usd, require_zero_billed=True)
 
-    man_path = repo_root / "projects/sessionwiki_jev/baked_qwen4_s1b_v2_manifest.json"
+    man_path = repo_root / "projects/sessionwiki_jev" / manifest_name
     expected_train_rows = int(json.loads(man_path.read_text(encoding="utf-8"))["packed_train_rows"]) if man_path.exists() else 0
     verb_str = (repo_root / "projects/sessionwiki_jev/verbalizer.json").read_text(encoding="utf-8")
     fit_cal_src = (repo_root / "projects/common/fit_jev_calibration.py").read_text(encoding="utf-8")

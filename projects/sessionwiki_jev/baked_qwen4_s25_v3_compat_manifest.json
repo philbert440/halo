@@ -1,0 +1,84 @@
+{
+  "model_id": "Qwen/Qwen4-35B-A3B",
+  "verbalizer_sha256": "2a5d8ab7fa5c4395c1c40b8d46dc5edd698322e3205b8eadc9631cef42e29b07",
+  "max_length": 16384,
+  "dry_limit": 0,
+  "v1_causal_workspaces": 600,
+  "v1_causal_kept_rows": 2400,
+  "v1_causal_skipped_too_long": 0,
+  "v1_causal_mode_counts": {
+    "summarize": 600,
+    "wiki_update": 600,
+    "categorize": 600,
+    "entity_state": 600
+  },
+  "v1_causal_thinking_counts": {
+    "true": 2234,
+    "false": 166
+  },
+  "v1_causal_supervised_tokens": 760408,
+  "v2_replay_kept_rows": 639,
+  "v2_replay_skipped_too_long": 1,
+  "v2_replay_mode_counts": {
+    "entity_state": 160,
+    "wiki_update": 160,
+    "categorize": 159,
+    "summarize": 160
+  },
+  "v2_replay_tier_counts": {
+    "8k": 608,
+    "16k": 31
+  },
+  "v2_replay_supervised_tokens": 137404,
+  "s1_unique_kept": 1680,
+  "s1_choice_count": 1280,
+  "s1_nonchoice_count": 400,
+  "s1_choice_to_nonchoice_ratio": 3.2,
+  "s1_slots_covered": 264,
+  "min_slot_count_0_263": 5,
+  "s1_supervised_tokens": 1680,
+  "general_rows_kept": 749,
+  "general_supervised_tokens": 171630,
+  "general_sup_by_source": {
+    "gsm8k_onpolicy": 38464,
+    "mmlu_aux_onpolicy": 101060,
+    "general_chat_onpolicy": 32106
+  },
+  "gen_sup_share": 0.1602,
+  "decontamination": {
+    "core_holdout_counts": {
+      "TIGER-Lab/MMLU-Pro:test": 24062,
+      "openai/gsm8k:test": 1319,
+      "google/IFEval:train": 541,
+      "PolyAI/banking77:test": 3080,
+      "clinc/clinc_oos:test": 5433,
+      "deepset/prompt-injections:test": 116
+    },
+    "extra_holdout_counts": {
+      "cal_200.jsonl": 200,
+      "locked_eval_300.jsonl": 300,
+      "oss_grounded_eval_40.jsonl": 40,
+      "realworld_mem_eval_120": 150
+    },
+    "v1_removed": 0,
+    "v2_removed": 0,
+    "s1_removed": 0,
+    "general_removed": 0,
+    "removed_total": 0
+  },
+  "packed_train_rows": 567,
+  "packed_val_rows": 10,
+  "pure_s1_bins": 0,
+  "packed_bins_leak_checked": 577,
+  "total_packed_train_tokens": 8613237,
+  "packing_efficiency": 0.9272,
+  "zero_canary_leaks_verified": true,
+  "zero_eval_overlap_verified": true,
+  "dataset_dir": "/home/rivet/halo-competition/local_data/track2_v2/baked_s25_v3_compat_16k",
+  "bucket_upload": {
+    "bucket_id": "philbert440/halo-runs",
+    "prefix": "track2_v2/baked_s25_v3_compat_16k",
+    "files_uploaded": 8,
+    "private": true
+  }
+}

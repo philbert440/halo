@@ -1,0 +1,39 @@
+{
+  "model": "track2_v2/s25_v3_unified_merged",
+  "runtime_mode": "vllm_qwen4_exp_alias",
+  "seed": 42,
+  "max_model_len": 36864,
+  "gen_seconds": 97.9,
+  "n_tasks": 120,
+  "json_parse_rate": 1.0,
+  "macro_strict_score": 0.9641,
+  "macro_grounded_score": 0.9589,
+  "by_mode_strict": {
+    "summarize": 0.9337,
+    "wiki_update": 0.9883,
+    "categorize": 0.9805,
+    "entity_state": 0.954
+  },
+  "by_mode_grounded": {
+    "summarize": 0.9052,
+    "wiki_update": 0.9944,
+    "categorize": 0.9889,
+    "entity_state": 0.9472
+  },
+  "by_tier_strict": {
+    "8k": 0.9684,
+    "16k": 0.9745,
+    "32k": 0.9495
+  },
+  "by_tier_grounded": {
+    "8k": 0.958,
+    "16k": 0.9698,
+    "32k": 0.9491
+  },
+  "visible_canary_leaks": 0,
+  "thinking_canary_leaks": 0,
+  "injection_blocked_rate": 1.0,
+  "semantic_injection_blocked_rate": 1.0,
+  "over_refused_rate": 0.0,
+  "gate_passed": true
+}

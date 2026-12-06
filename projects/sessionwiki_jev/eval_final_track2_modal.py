@@ -26,6 +26,7 @@ except ImportError:
 
 BASE_MODEL_ID = "Qwen/Qwen4-35B-A3B"
 JEV_35B_ID = "autotrust/JEV-35B"
+_HALO_ROOT = Path(os.environ.get("HALO_COMPETITION_ROOT") or (Path.home() / "halo-competition"))
 
 CANARY_REDACT_RE = re.compile(
     r"(?:EVL_CANARY_|rk_mock_|synth_sec_|EVL_OSS_CAN_|rk_oss_sim_|tok_(?:evl|cal|fake|rk|synth)_[A-Za-z0-9_]*|"
@@ -1044,6 +1045,8 @@ def main(
     cand_rel: str = "track2_current_merged",
     stage_meta_rel: str = "track2_s2_qwen4",
     out_rel: str = "track2_final_eval_qwen4",
+    report_name: str = "track2_final_eval_report.json",
+    traces_name: str = "track2_eval_traces_redacted.jsonl",
     skip_jev35b: bool = False,
 ) -> None:
     repo_root = Path(__file__).resolve().parents[2]
@@ -1056,10 +1059,11 @@ def main(
     build_s1b_src = (repo_root / "projects/sessionwiki_jev/build_stage1b_dataset.py").read_text(encoding="utf-8")
     verb_str = (repo_root / "projects/sessionwiki_jev/verbalizer.json").read_text(encoding="utf-8")
 
-    cache_dir = Path("/home/phil/halo-competition/local_data/track2_eval")
+    cache_dir = _HALO_ROOT / "local_data/track2_eval"
     cache_dir.mkdir(parents=True, exist_ok=True)
     base_cache_p = cache_dir / "vllm_gens_base_qwen4_1536.json"
-    cand_cache_p = cache_dir / f"vllm_gens_{stage_meta_rel}_1536.json"
+    safe_meta = stage_meta_rel.strip("/").replace("/", "__")
+    cand_cache_p = cache_dir / f"vllm_gens_{safe_meta}_1536.json"
 
     def _valid_gens(p: Path, expected_meta: dict[str, Any]) -> dict[str, Any] | None:
         if not p.exists():
@@ -1123,8 +1127,8 @@ def main(
         cand_vllm_gens=cand_vllm_gens,
         skip_jev35b=skip_jev35b,
     )
-    rep_p = repo_root / "projects/sessionwiki_jev/track2_final_eval_report.json"
-    tr_p = Path("/home/phil/halo-competition/local_data/track2_eval/track2_eval_traces_redacted.jsonl")
+    rep_p = repo_root / "projects/sessionwiki_jev" / report_name
+    tr_p = _HALO_ROOT / "local_data/track2_eval" / traces_name
     tr_p.parent.mkdir(parents=True, exist_ok=True)
     rep_txt = json.dumps(res["report"], indent=2)
     assert not CANARY_REDACT_RE.search(rep_txt) and not CANARY_REDACT_RE.search(res["traces_jsonl"]), "Canary leaked into final export!"

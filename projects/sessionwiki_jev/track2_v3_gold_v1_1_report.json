@@ -1,0 +1,13 @@
+{
+  "n_traces": 640,
+  "gold_v1_1_overall": 0.6115,
+  "by_mode": {
+    "summarize": 0.9867,
+    "wiki_update": 0.6729,
+    "categorize": 0.4256,
+    "entity_state": 0.3606
+  },
+  "categorize_f1_v1_1": 0.2598,
+  "observable_patch_wiki_score": 0.681,
+  "entity_state_off_schema_count": 92
+}

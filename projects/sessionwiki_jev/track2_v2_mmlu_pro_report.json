@@ -1,0 +1,37 @@
+{
+  "benchmark": "TIGER-Lab/MMLU-Pro",
+  "split": "test",
+  "n_items": 200,
+  "seed": 42,
+  "max_model_len": 8192,
+  "max_tokens": 1536,
+  "base_model": "Qwen/Qwen4-35B-A3B",
+  "candidate_model": "track2_v2/s25_v2_unified_merged",
+  "base_gen_seconds": 119.48,
+  "candidate_gen_seconds": 102.0,
+  "base_qwen4": {
+    "n": 200,
+    "parse_rate": 1.0,
+    "accuracy": 0.855,
+    "by_category": {
+      "business": 0.855
+    }
+  },
+  "candidate": {
+    "n": 200,
+    "parse_rate": 1.0,
+    "accuracy": 0.79,
+    "by_category": {
+      "business": 0.79
+    }
+  },
+  "paired_bootstrap": {
+    "n": 200,
+    "base_mean": 0.855,
+    "model_mean": 0.79,
+    "delta_mean": -0.065,
+    "ci95_low": -0.115,
+    "ci95_high": -0.015,
+    "gate_pass_ci_not_below_neg_2pct": false
+  }
+}

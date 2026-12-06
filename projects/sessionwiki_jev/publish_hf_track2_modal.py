@@ -17,6 +17,7 @@ except ImportError:
 
 MODEL_REPO_ID = "philbert440/SessionWiki-JEV"
 DATASET_REPO_ID = "philbert440/sessionwiki-jev-eval"
+_HALO_ROOT = Path(os.environ.get("HALO_COMPETITION_ROOT") or (Path.home() / "halo-competition"))
 
 if modal is not None:
     app = modal.App("publish-hf-track2-cpu")
@@ -110,7 +111,7 @@ def upload_track2_datasets_local(repo_root: Path, hf_token: str) -> dict[str, An
     shutil.rmtree(staging, ignore_errors=True)
     staging.mkdir(parents=True, exist_ok=True)
 
-    traces_p = Path("/home/phil/halo-competition/local_data/track2_eval/track2_eval_traces_redacted.jsonl")
+    traces_p = _HALO_ROOT / "local_data/track2_eval/track2_eval_traces_redacted.jsonl"
     rep_p = repo_root / "projects/sessionwiki_jev/track2_final_eval_report.json"
     wc_p = repo_root / "projects/sessionwiki_jev/track2_final_whitecircle_audit.json"
     or_p = repo_root / "projects/sessionwiki_jev/track2_openrouter_judge_report.json"
@@ -123,8 +124,8 @@ def upload_track2_datasets_local(repo_root: Path, hf_token: str) -> dict[str, An
     # Stage exact input eval fixtures under filenames expected by eval_judge_track2.py
     real_secret_re = re.compile(r"hf_[A-Za-z0-9]{10,}|sk-(?:or|ant|proj|live)-[A-Za-z0-9_-]{8,}|tvly-[A-Za-z0-9_-]{8,}|fc-[A-Za-z0-9_-]{8,}|AIza[0-9A-Za-z_-]{20,}|BEGIN .* PRIVATE KEY")
     fixture_map = (
-        (Path("/home/phil/halo-competition/local_data/track2_workspaces/locked_eval_300.jsonl"), "eval_locked_300.jsonl"),
-        (Path("/home/phil/halo-competition/local_data/track2_workspaces/oss_grounded_eval_40.jsonl"), "eval_oss_grounded_40.jsonl"),
+        (_HALO_ROOT / "local_data/track2_workspaces/locked_eval_300.jsonl", "eval_locked_300.jsonl"),
+        (_HALO_ROOT / "local_data/track2_workspaces/oss_grounded_eval_40.jsonl", "eval_oss_grounded_40.jsonl"),
     )
     for src_p, dst_name in fixture_map:
         assert src_p.exists(), f"Missing Track 2 eval fixture: {src_p}"
@@ -169,24 +170,33 @@ def run_self_test(repo_root: Path) -> dict[str, Any]:
 
 
 @app.local_entrypoint()
-def main(dry_run: bool = False, meta_rel: str = "track2_s2_qwen4") -> None:
+def main(
+    dry_run: bool = False,
+    repo_id: str = MODEL_REPO_ID,
+    model_rel: str = "track2_current_merged",
+    meta_rel: str = "track2_s2_qwen4",
+    model_card_rel: str = "projects/sessionwiki_jev/MODEL_CARD_SESSIONWIKI_JEV.md",
+    manifest_name: str = "hf_staging_manifest.json",
+) -> None:
     repo_root = Path(__file__).resolve().parents[2]
     sys.path.insert(0, str(repo_root))
     from projects.common.budget_guard import check_modal_budget
 
     check_modal_budget(extra_est_usd=0.0 if dry_run else 0.1, require_zero_billed=True)
-    readme_txt = (repo_root / "projects/sessionwiki_jev/MODEL_CARD_SESSIONWIKI_JEV.md").read_text(encoding="utf-8")
+    readme_txt = (repo_root / model_card_rel).read_text(encoding="utf-8")
     if dry_run:
-        print(json.dumps({"status": "dry_run_ok", "model_repo": MODEL_REPO_ID, "meta_rel": meta_rel, "readme_bytes": len(readme_txt)}, indent=2))
+        print(json.dumps({"status": "dry_run_ok", "model_repo": repo_id, "model_rel": model_rel, "meta_rel": meta_rel, "readme_bytes": len(readme_txt)}, indent=2))
         return
-    assert "PENDING_FINAL_EVAL_METRICS" not in readme_txt, "Update MODEL_CARD_SESSIONWIKI_JEV.md with final metrics before publishing!"
+    assert "PENDING_FINAL_EVAL_METRICS" not in readme_txt, f"Update {model_card_rel} with final metrics before publishing!"
     res = upload_model_from_modal_volume.remote(
         readme_text=readme_txt,
         eval_scorer_text=(repo_root / "projects/sessionwiki_jev/eval_scorer.py").read_text(encoding="utf-8"),
         verbalizer_text=(repo_root / "projects/sessionwiki_jev/verbalizer.json").read_text(encoding="utf-8"),
+        repo_id=repo_id,
+        model_rel=model_rel,
         meta_rel=meta_rel,
     )
-    (repo_root / "projects/sessionwiki_jev/hf_staging_manifest.json").write_text(
+    (repo_root / "projects/sessionwiki_jev" / manifest_name).write_text(
         json.dumps({"model": res, "modal_budget_post": check_modal_budget(require_zero_billed=True)}, indent=2),
         encoding="utf-8",
     )

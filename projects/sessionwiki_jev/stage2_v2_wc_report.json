@@ -1,0 +1,68 @@
+{
+  "stage": "stage2_v2_offline_grpo",
+  "base_rel": "track2_v2/s1b_v2_merged",
+  "merged_out_rel": "track2_v2/s2_wc_merged",
+  "bucket_grpo_ds_path": "buckets/philbert440/halo-runs/track2_v2/grpo_v2_with_wc",
+  "n_train_groups": 372,
+  "n_test_groups": 32,
+  "max_steps": 45,
+  "kl_beta": 0.12,
+  "learning_rate": 5e-06,
+  "grad_accum": 8,
+  "losses_count": 45,
+  "first_loss": 0.3542,
+  "last_loss": 0.1806,
+  "train_seconds": 551.71,
+  "peak_cuda_gb": 84.84,
+  "merge_seconds": 30.07,
+  "parity": {
+    "s1b_v2_canary": {
+      "n": 200,
+      "accuracy": 0.855,
+      "mean_out_of_slot_mass": 0.001535
+    },
+    "peft_canary": {
+      "n": 200,
+      "accuracy": 0.875,
+      "mean_out_of_slot_mass": 0.001522
+    },
+    "inmem_canary": {
+      "n": 200,
+      "accuracy": 0.88,
+      "mean_out_of_slot_mass": 0.001635
+    },
+    "disk_canary": {
+      "n": 200,
+      "accuracy": 0.88,
+      "mean_out_of_slot_mass": 0.001635
+    },
+    "disk_vs_inmem_max_abs_drift": 0.0,
+    "disk_vs_inmem_264_flips": 0,
+    "disk_vs_s1b_v2_max_abs": 2.9375
+  },
+  "integrity": {
+    "model_type": "qwen4_moe",
+    "has_root_tokenizer_json": true,
+    "vision_frozen_identical": true,
+    "vision_sha256": "92a82928213aaa1f0a0da4f6a8227c0759f8bca334f13ae5954df546b4c0206b"
+  },
+  "calibration_summary": {
+    "selected_mode": "temperature_only",
+    "temperatures": {
+      "noul": 0.317345,
+      "score": 0.839976,
+      "choice_log_a": 0.979667,
+      "choice_log_b": -0.115611
+    },
+    "mean_out_of_slot_mass": 0.001868,
+    "val_selected": {
+      "count": 1000,
+      "accuracy": 0.843,
+      "nll": 0.338507,
+      "ece": 0.037368,
+      "mce": 0.323876,
+      "brier": 0.19605
+    }
+  },
+  "bucket_uploaded": true
+}

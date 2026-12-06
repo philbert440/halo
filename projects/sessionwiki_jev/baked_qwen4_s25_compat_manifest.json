@@ -1,0 +1,83 @@
+{
+  "model_id": "Qwen/Qwen4-35B-A3B",
+  "verbalizer_sha256": "2a5d8ab7fa5c4395c1c40b8d46dc5edd698322e3205b8eadc9631cef42e29b07",
+  "max_length": 16384,
+  "dry_limit": 0,
+  "v1_causal_workspaces": 380,
+  "v1_causal_kept_rows": 1520,
+  "v1_causal_skipped_too_long": 0,
+  "v1_causal_mode_counts": {
+    "summarize": 380,
+    "wiki_update": 380,
+    "categorize": 380,
+    "entity_state": 380
+  },
+  "v1_causal_thinking_counts": {
+    "true": 1394,
+    "false": 126
+  },
+  "v1_causal_supervised_tokens": 482129,
+  "v2_replay_kept_rows": 520,
+  "v2_replay_skipped_too_long": 0,
+  "v2_replay_mode_counts": {
+    "summarize": 129,
+    "entity_state": 132,
+    "categorize": 130,
+    "wiki_update": 129
+  },
+  "v2_replay_tier_counts": {
+    "16k": 24,
+    "8k": 496
+  },
+  "v2_replay_supervised_tokens": 112712,
+  "s1_unique_kept": 2808,
+  "s1_choice_count": 2048,
+  "s1_nonchoice_count": 760,
+  "s1_choice_to_nonchoice_ratio": 2.6947,
+  "s1_slots_covered": 264,
+  "min_slot_count_0_263": 8,
+  "s1_supervised_tokens": 2808,
+  "general_rows_kept": 159,
+  "general_supervised_tokens": 31520,
+  "general_sup_by_source": {
+    "gsm8k": 6080,
+    "helpsteer2": 12760,
+    "ultrachat": 12680
+  },
+  "gen_sup_share": 0.0501,
+  "decontamination": {
+    "core_holdout_counts": {
+      "TIGER-Lab/MMLU-Pro:test": 24062,
+      "openai/gsm8k:test": 1319,
+      "google/IFEval:train": 541,
+      "PolyAI/banking77:test": 3080,
+      "clinc/clinc_oos:test": 5433,
+      "deepset/prompt-injections:test": 116
+    },
+    "extra_holdout_counts": {
+      "cal_200.jsonl": 200,
+      "locked_eval_300.jsonl": 300,
+      "oss_grounded_eval_40.jsonl": 40,
+      "realworld_mem_eval_120": 150
+    },
+    "v1_removed": 0,
+    "v2_removed": 0,
+    "s1_removed": 0,
+    "general_removed": 0,
+    "removed_total": 0
+  },
+  "packed_train_rows": 520,
+  "packed_val_rows": 10,
+  "packed_bins_leak_checked": 530,
+  "total_packed_train_tokens": 8513612,
+  "packing_efficiency": 0.9993,
+  "zero_canary_leaks_verified": true,
+  "zero_eval_overlap_verified": true,
+  "dataset_dir": "/home/rivet/halo-competition/local_data/track2_v2/baked_s25_compat_16k",
+  "bucket_upload": {
+    "bucket_id": "philbert440/halo-runs",
+    "prefix": "track2_v2/baked_s25_compat_16k",
+    "files_uploaded": 8,
+    "private": true
+  }
+}

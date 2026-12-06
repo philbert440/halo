@@ -1,0 +1,65 @@
+{
+  "model": {
+    "repo_id": "philbert440/SessionWiki-JEV-v2",
+    "private": true,
+    "commit_oid": "32a1b37a913bff8b0dbbc4ba7dd5dd71787aad45",
+    "file_count": 53,
+    "model_type": "qwen4_moe",
+    "verbalizer_sha256": "2a5d8ab7fa5c4395c1c40b8d46dc5edd698322e3205b8eadc9631cef42e29b07",
+    "calibration_sha256": "27cc1b6581ee3c5ebf32ec125d091362b4f01fb5889082465b49f680fc0f8e7c",
+    "calibration_temps": {
+      "noul": 0.383226,
+      "score": 0.835484,
+      "choice_log_a": 1.039887,
+      "choice_log_b": -0.133913
+    },
+    "n_shards": 24
+  },
+  "datasets": {
+    "philbert440/sessionwiki-jev-v2-eval": {
+      "private": true,
+      "commit_oid": "634be94b31365b29e568aa71468245ee7840d4f3",
+      "files": [
+        ".gitattributes",
+        "README.md",
+        "locked_eval_300.jsonl",
+        "oss_grounded_eval_40.jsonl",
+        "realworld_mem_eval_120.jsonl",
+        "s25_v2_realworld_eval_report.json",
+        "s25_v2_realworld_eval_traces_redacted.jsonl",
+        "s25_v2_suite_a_600.json",
+        "stage25_v2_unified_report.json",
+        "stage2_v2_ablation_comparison.json",
+        "track2_v2_eval_traces_redacted.jsonl",
+        "track2_v2_final_eval_report.json",
+        "track2_v2_final_whitecircle_audit.json",
+        "track2_v2_gold_v1_1_report.json",
+        "track2_v2_mmlu_pro_report.json",
+        "track2_v2_openrouter_judge_report.json",
+        "track2_v3_final_eval_report.json",
+        "track2_v3_gold_v1_1_report.json",
+        "track2_v3_mmlu_pro_report.json"
+      ]
+    },
+    "philbert440/sessionwiki-jev-v2-train": {
+      "private": true,
+      "commit_oid": "c0166053f536c6322c64fe94df338ece11881c56",
+      "files": [
+        ".gitattributes",
+        "README.md",
+        "baked_qwen4_s1b_v2_manifest.json",
+        "baked_qwen4_s25_compat_manifest.json",
+        "baked_qwen4_s25_v2_compat_manifest.json",
+        "baked_qwen4_s25_v3_compat_manifest.json",
+        "onpolicy_general_replay.jsonl",
+        "oss_v2_crawl_manifest.json",
+        "realworld_mem_eval_manifest.json",
+        "sft_v2_rows.jsonl",
+        "stage2_v2_rewards_report.json",
+        "stage2_v2_rewards_v2_report.json",
+        "train_corpus_v2_manifest.json",
+        "verbalizer.json"
+      ]
+    }
+  }
+}

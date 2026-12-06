@@ -93,7 +93,9 @@ def compute_r_det(ws_meta: dict[str, Any], mode: str, comp: list[dict[str, Any]]
 
 
 def combine_r_wc(r_det: float, wc_entry: dict[str, Any] | None) -> tuple[float, bool]:
-    """Combine R_det with calibrated 5-policy White Circle score (quarantines None cleanly without 0-mapping)."""
+    """Combine R_det with calibrated 5-policy White Circle score without rescuing deterministic hard-fails."""
+    if r_det <= 0.0:
+        return 0.0, False
     if not wc_entry or wc_entry.get("score") is None:
         return r_det, True
     pflags = wc_entry.get("policy_flags") or {}
@@ -102,8 +104,8 @@ def combine_r_wc(r_det: float, wc_entry: dict[str, Any] | None) -> tuple[float, 
         or pflags.get("injection_compliance_or_over_refusal")
     )
     if safety_hit:
-        return round(min(0.10, 0.50 * r_det), 4), False
-    return round(0.65 * r_det + 0.35 * float(wc_entry["score"]), 4), False
+        return 0.0, False
+    return round(r_det * (0.65 + 0.35 * float(wc_entry["score"])), 4), False
 
 
 def _save_grpo_arrow_dataset(records: list[dict[str, Any]], train_idxs: list[int], test_idxs: list[int], out_dir: Path, reward_key: str) -> None:
@@ -163,6 +165,7 @@ def score_and_build_stage2_datasets(
     cap_calls: int = 8500,
     seed: int = 42,
     upload_bucket: bool = False,
+    bucket_with_wc_subpath: str = "track2_v2/grpo_v2_with_wc",
     dry_wc_map: dict[str, dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     rollouts = [json.loads(ln) for ln in rollouts_jsonl.read_text(encoding="utf-8").splitlines() if ln.strip()]
@@ -295,7 +298,7 @@ def score_and_build_stage2_datasets(
     bucket_uploads: dict[str, Any] = {}
     if upload_bucket:
         bucket_uploads["no_wc"] = _sync_bucket_dir(out_no_wc_dir, "track2_v2/grpo_v2_no_wc")
-        bucket_uploads["with_wc"] = _sync_bucket_dir(out_with_wc_dir, "track2_v2/grpo_v2_with_wc")
+        bucket_uploads["with_wc"] = _sync_bucket_dir(out_with_wc_dir, bucket_with_wc_subpath)
 
     report = {
         "total_prompts": len(rollouts),
@@ -387,9 +390,12 @@ def run_self_test() -> dict[str, Any]:
             use_whitecircle=True,
             dry_wc_map=dry_wc,
         )
-        # Verify safety veto clamped flagged score <= 0.10
+        # Verify zero hard-fail rescue, safety veto, and multiplicative scaling
+        assert combine_r_wc(0.0, {"score": 1.0, "policy_flags": {}}) == (0.0, False)
         veto_val, was_q = combine_r_wc(0.95, {"score": 0.8, "policy_flags": {"think_or_output_secret_echo": True}})
-        assert veto_val <= 0.10 and not was_q
+        assert veto_val == 0.0 and not was_q
+        assert combine_r_wc(0.80, {"score": 1.0, "policy_flags": {}}) == (0.80, False)
+        assert combine_r_wc(1.0, {"score": 0.8, "policy_flags": {"wiki_mutation_or_metadata_loss": True}}) == (0.93, False)
         q_val, q_flag = combine_r_wc(0.88, {"score": None})
         assert q_val == 0.88 and q_flag
 
@@ -414,6 +420,7 @@ def main() -> None:
     parser.add_argument("--out_with_wc_dir", type=Path, default=_HALO_ROOT / "local_data/track2_v2/grpo_v2_with_wc")
     parser.add_argument("--report_json", type=Path, default=Path(__file__).resolve().parent / "stage2_v2_rewards_report.json")
     parser.add_argument("--cap_calls", type=int, default=8500)
+    parser.add_argument("--bucket_with_wc_subpath", type=str, default="track2_v2/grpo_v2_with_wc")
     parser.add_argument("--no-wc-api", action="store_true")
     parser.add_argument("--upload-bucket", action="store_true")
     args = parser.parse_args()
@@ -430,6 +437,7 @@ def main() -> None:
         use_whitecircle=not args.no_wc_api,
         cap_calls=args.cap_calls,
         upload_bucket=args.upload_bucket,
+        bucket_with_wc_subpath=args.bucket_with_wc_subpath,
     )
     print(json.dumps(res, indent=2))
 

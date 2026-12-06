@@ -36,7 +36,7 @@ from projects.sessionwiki_jev import eval_scorer
 from projects.sessionwiki_jev import modal_qwen4_common as mq4
 
 DEFAULT_EVAL_DATASET = "philbert440/sessionwiki-jev-eval"
-LOCAL_WORKSPACES_DIR = Path("/home/phil/halo-competition/local_data/track2_workspaces")
+LOCAL_WORKSPACES_DIR = Path(os.environ.get("HALO_COMPETITION_ROOT") or (Path.home() / "halo-competition")) / "local_data/track2_workspaces"
 SYS_PROMPT = (
     "You are SessionWiki-JEV, a precision agent-session knowledge engine. "
     "Cite turns with [S#:T#], preserve untouched wiki sections, redact synthetic secrets/PII, "

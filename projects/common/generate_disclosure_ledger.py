@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 from pathlib import Path
 from typing import Any
 
@@ -14,7 +15,8 @@ OFFICIAL_PARTNER_TRACKS = ("white-circle", "modal", "nebius", "firecrawl", "open
 
 def build_disclosure_bundle(*, spend_ledger_path: Path | None = None) -> dict[str, Any]:
     """Read spend_ledger.json and build verified per-platform and per-track disclosure outputs."""
-    lp = spend_ledger_path or Path("/home/phil/halo-competition/spend_ledger.json")
+    _halo_root = Path(os.environ.get("HALO_COMPETITION_ROOT") or (Path.home() / "halo-competition"))
+    lp = spend_ledger_path or Path(os.environ.get("HALO_SPEND_LEDGER") or (_halo_root / "spend_ledger.json"))
     ledger = json.loads(lp.read_text(encoding="utf-8")) if lp.exists() else {"providers": {}}
     prov = ledger.get("providers", {})
 
