@@ -1050,7 +1050,7 @@ def main(
     sys.path.insert(0, str(repo_root))
     from projects.common.budget_guard import check_modal_budget
 
-    check_modal_budget(extra_est_usd=8.0, require_zero_billed=True)
+    check_modal_budget(extra_est_usd=3.5, require_zero_billed=True)
     eval_scorer_src = (repo_root / "projects/sessionwiki_jev/eval_scorer.py").read_text(encoding="utf-8")
     build_raw_src = (repo_root / "projects/sessionwiki_jev/build_raw_stage1a.py").read_text(encoding="utf-8")
     build_s1b_src = (repo_root / "projects/sessionwiki_jev/build_stage1b_dataset.py").read_text(encoding="utf-8")

@@ -1,0 +1,34 @@
+{
+  "model": {
+    "repo_id": "philbert440/SessionWiki-JEV",
+    "private": true,
+    "weights_commit_oid": "128ebca92acb8c4dc886ea829c7480887a43cef3",
+    "meta_commit_oid": "c1d31e0299c86d052c976a1f40bf2e15f6f22f56",
+    "file_count": 53,
+    "verified_required_files": true
+  },
+  "modal_budget_post": {
+    "metered_cost_usd": 143.56,
+    "credits_applied_usd": 143.04,
+    "billed_cost_usd": 0.0,
+    "extra_est_usd": 0.0,
+    "projected_metered_usd": 143.56,
+    "cap_usd": 145.0
+  },
+  "datasets": {
+    "philbert440/sessionwiki-jev-eval": {
+      "private": true,
+      "commit_oid": "d113df1f42335f5a017b04d80c3b88891f74a7a0",
+      "files": [
+        ".gitattributes",
+        "README.md",
+        "eval_locked_300.jsonl",
+        "eval_oss_grounded_40.jsonl",
+        "track2_eval_traces_redacted.jsonl",
+        "track2_final_eval_report.json",
+        "track2_final_whitecircle_audit.json",
+        "track2_openrouter_judge_report.json"
+      ]
+    }
+  }
+}

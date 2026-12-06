@@ -34,6 +34,8 @@ MODEL_PRICING_PER_1M: dict[str, tuple[float, float]] = {
     "openai/gpt-5.6-luna-pro": (0.20, 1.20),
     "qwen/qwen4-35b-a3b": (0.06, 0.36),
     "anthropic/claude-sonnet-5.5": (2.00, 10.00),
+    "google/gemini-3.8-flash": (0.75, 3.75),
+    "deepseek/deepseek-v4.1-flash-1017": (0.02, 0.20),
 }
 
 
@@ -401,23 +403,29 @@ def run_blind_judge(
         )
         judges_out: dict[str, Any] = {}
         for m in models:
-            with state_lock:
-                if est_usd >= max_usd:
-                    raise RuntimeError(f"OPENROUTER_JUDGE_CAP_REACHED: ${est_usd:.4f} >= ${max_usd:.2f}")
-            try:
-                raw, in_t, out_t, _ = _call_openrouter(
-                    client, m, sys_msg, usr_msg, max_tokens=max_tokens, disable_reasoning=True
-                )
+            parsed: dict[str, Any] | None = None
+            had_api_err = False
+            for dis_reason in (True, False):
                 with state_lock:
-                    est_usd += _estimate_cost_usd(m, in_t, out_t)
-            except Exception:
-                with state_lock:
-                    api_errors[m] += 1
-                continue
-            parsed = parse_judge_json(raw)
+                    if est_usd >= max_usd:
+                        raise RuntimeError(f"OPENROUTER_JUDGE_CAP_REACHED: ${est_usd:.4f} >= ${max_usd:.2f}")
+                try:
+                    raw, in_t, out_t, _ = _call_openrouter(
+                        client, m, sys_msg, usr_msg, max_tokens=max_tokens, disable_reasoning=dis_reason
+                    )
+                    with state_lock:
+                        est_usd += _estimate_cost_usd(m, in_t, out_t)
+                except Exception:
+                    with state_lock:
+                        api_errors[m] += 1
+                    had_api_err = True
+                    break
+                parsed = parse_judge_json(raw)
+                if parsed is not None:
+                    break
             if parsed is not None:
                 judges_out[m] = parsed
-            else:
+            elif not had_api_err:
                 with state_lock:
                     parse_failures[m] += 1
         return {"id": row.get("id"), "judges": judges_out}

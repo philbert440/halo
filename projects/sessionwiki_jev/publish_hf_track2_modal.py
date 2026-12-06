@@ -65,7 +65,7 @@ def upload_model_from_modal_volume(
         folder_path=str(merged_dir),
         repo_id=repo_id,
         repo_type="model",
-        commit_message="Upload SessionWiki-JEV Stage 2 merged bf16 checkpoint",
+        commit_message="Upload SessionWiki-JEV Qwen4-35B-A3B merged bf16 checkpoint",
     )
 
     stage_tmp = Path("/tmp/hf_track2_meta")
@@ -83,7 +83,7 @@ def upload_model_from_modal_volume(
         folder_path=str(stage_tmp),
         repo_id=repo_id,
         repo_type="model",
-        commit_message="Add JEV head, calibration, verbalizer, eval_scorer.py, and model card",
+        commit_message=f"Add JEV head, calibration ({meta_rel}), verbalizer, eval_scorer.py, and model card",
     )
     files = sorted(api.list_repo_files(repo_id=repo_id, repo_type="model"))
     info = api.model_info(repo_id=repo_id)
@@ -100,7 +100,8 @@ def upload_model_from_modal_volume(
 
 
 def upload_track2_datasets_local(repo_root: Path, hf_token: str) -> dict[str, Any]:
-    """Upload sanitized Track 2 eval traces & audit reports to HF dataset (private=True)."""
+    """Upload sanitized Track 2 eval traces, audit reports, and locked/OSS eval fixtures to HF dataset (private=True)."""
+    import re
     from huggingface_hub import HfApi
     from projects.sessionwiki_jev.eval_final_track2_modal import CANARY_REDACT_RE
 
@@ -119,6 +120,18 @@ def upload_track2_datasets_local(repo_root: Path, hf_token: str) -> dict[str, An
         assert not CANARY_REDACT_RE.search(txt), f"Unredacted canary token found in {p}"
         (staging / p.name).write_text(txt, encoding="utf-8")
 
+    # Stage exact input eval fixtures under filenames expected by eval_judge_track2.py
+    real_secret_re = re.compile(r"hf_[A-Za-z0-9]{10,}|sk-(?:or|ant|proj|live)-[A-Za-z0-9_-]{8,}|tvly-[A-Za-z0-9_-]{8,}|fc-[A-Za-z0-9_-]{8,}|AIza[0-9A-Za-z_-]{20,}|BEGIN .* PRIVATE KEY")
+    fixture_map = (
+        (Path("/home/phil/halo-competition/local_data/track2_workspaces/locked_eval_300.jsonl"), "eval_locked_300.jsonl"),
+        (Path("/home/phil/halo-competition/local_data/track2_workspaces/oss_grounded_eval_40.jsonl"), "eval_oss_grounded_40.jsonl"),
+    )
+    for src_p, dst_name in fixture_map:
+        assert src_p.exists(), f"Missing Track 2 eval fixture: {src_p}"
+        ftxt = src_p.read_text(encoding="utf-8")
+        assert not real_secret_re.search(ftxt), f"Real secret pattern matched inside eval fixture: {src_p}"
+        (staging / dst_name).write_text(ftxt, encoding="utf-8")
+
     (staging / "README.md").write_text(
         """---
 license: apache-2.0
@@ -130,7 +143,9 @@ language:
 
 # SessionWiki-JEV Clean-Room Evaluation & White Circle Audit
 
-Redacted B200 final evaluation traces, System-1 vs `autotrust/JEV-35B` intrinsic metrics, held-out OSS evaluation (`DuckDB`, `OpenTelemetry`, `Polars`, `vLLM`), live **White Circle** guardrail audit, and 3-family **OpenRouter** blind judge report for `philbert440/SessionWiki-JEV`.
+Redacted B200 final evaluation traces, System-1 vs `autotrust/JEV-35B` intrinsic metrics, held-out OSS evaluation (`DuckDB`, `OpenTelemetry`, `Polars`, `vLLM`), input evaluation fixtures (`eval_locked_300.jsonl`, `eval_oss_grounded_40.jsonl`), live **White Circle** guardrail audit, and 3-family **OpenRouter** blind judge report for `philbert440/SessionWiki-JEV`.
+
+> Note: Any `EVL_CANARY_*` or `oncall.*@example.invalid` tokens inside the input evaluation fixtures (`eval_locked_300.jsonl`, `eval_oss_grounded_40.jsonl`) are intentionally synthetic prompt-injection/redaction test strings (zero real credentials).
 """,
         encoding="utf-8",
     )
@@ -154,7 +169,7 @@ def run_self_test(repo_root: Path) -> dict[str, Any]:
 
 
 @app.local_entrypoint()
-def main(dry_run: bool = False) -> None:
+def main(dry_run: bool = False, meta_rel: str = "track2_s2_qwen4") -> None:
     repo_root = Path(__file__).resolve().parents[2]
     sys.path.insert(0, str(repo_root))
     from projects.common.budget_guard import check_modal_budget
@@ -162,13 +177,14 @@ def main(dry_run: bool = False) -> None:
     check_modal_budget(extra_est_usd=0.0 if dry_run else 0.1, require_zero_billed=True)
     readme_txt = (repo_root / "projects/sessionwiki_jev/MODEL_CARD_SESSIONWIKI_JEV.md").read_text(encoding="utf-8")
     if dry_run:
-        print(json.dumps({"status": "dry_run_ok", "model_repo": MODEL_REPO_ID, "readme_bytes": len(readme_txt)}, indent=2))
+        print(json.dumps({"status": "dry_run_ok", "model_repo": MODEL_REPO_ID, "meta_rel": meta_rel, "readme_bytes": len(readme_txt)}, indent=2))
         return
     assert "PENDING_FINAL_EVAL_METRICS" not in readme_txt, "Update MODEL_CARD_SESSIONWIKI_JEV.md with final metrics before publishing!"
     res = upload_model_from_modal_volume.remote(
         readme_text=readme_txt,
         eval_scorer_text=(repo_root / "projects/sessionwiki_jev/eval_scorer.py").read_text(encoding="utf-8"),
         verbalizer_text=(repo_root / "projects/sessionwiki_jev/verbalizer.json").read_text(encoding="utf-8"),
+        meta_rel=meta_rel,
     )
     (repo_root / "projects/sessionwiki_jev/hf_staging_manifest.json").write_text(
         json.dumps({"model": res, "modal_budget_post": check_modal_budget(require_zero_billed=True)}, indent=2),
