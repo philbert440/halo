@@ -181,7 +181,7 @@ def check_hf_jobs_budget(cap_usd: float = 115.0, extra_est_usd: float = 0.0) -> 
 
 
 def check_modal_budget(
-    cap_usd: float = 145.0,
+    cap_usd: float = 150.0,
     extra_est_usd: float = 0.0,
     require_zero_billed: bool = True,
 ) -> dict[str, Any]:

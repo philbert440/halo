@@ -96,7 +96,7 @@ finetune:
 # 6. Best-use tracks                                                               (anything in partner_tracks)
 # ------------------------------------------------------------------------------------------------------------
 partner:
-  used: "White Circle (2325 checks, $5.81), Modal B200 ($143.66 shared metered, $0 billed), Nebius Token Factory + Tavily (2994 TF calls, $4.46; 50 Tavily searches), Firecrawl (81 credits), OpenRouter ($1.12)"
+  used: "White Circle (2325 checks, $5.81), Modal B200 ($145.18 shared metered, $0 billed), Nebius Token Factory + Tavily (2994 TF calls, $4.46; 50 Tavily searches), Firecrawl (81 credits), OpenRouter ($1.12)"
   url: "https://huggingface.co/spaces/philbert440/halo-sessionwiki-jev"
   video: ""
 

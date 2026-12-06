@@ -58,7 +58,7 @@
     "philbert440/halo-sessionwiki-jev": {
       "private": true,
       "sdk": "static",
-      "commit_oid": "ba9098096573f32f4bb7a087b02c10fa5a02ab81",
+      "commit_oid": "4601ac4af9a8eb0ddd4c1f27033f5dd09a37f212",
       "files": [
         ".gitattributes",
         "README.md",

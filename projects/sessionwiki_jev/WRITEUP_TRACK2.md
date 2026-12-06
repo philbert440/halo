@@ -114,8 +114,8 @@ Artifacts in repo:
 ### Platforms used (ft-hf)
 
 - **White Circle Guard (`white-circle`):** 2325 API policy checks tracked ($5.8125 est.; credit pool $499.9975); code: projects/sessionwiki_jev/score_stage2_wc.py, projects/sessionwiki_jev/audit_track2_whitecircle.py.
-- **Modal B200 (`modal`):** $143.66 total metered across shared account ($0.00 billed; $230 free credit pool); code: projects/sessionwiki_jev/run_qwen4_stage0_modal.py, projects/sessionwiki_jev/run_qwen_stage1a_modal.py, projects/sessionwiki_jev/run_qwen_stage1b_modal.py, projects/sessionwiki_jev/run_qwen_stage2_modal.py, projects/sessionwiki_jev/eval_final_track2_modal.py.
+- **Modal B200 (`modal`):** $145.18 total metered across shared account ($0.00 billed; $230 free credit pool); code: projects/sessionwiki_jev/run_qwen4_stage0_modal.py, projects/sessionwiki_jev/run_qwen_stage1a_modal.py, projects/sessionwiki_jev/run_qwen_stage1b_modal.py, projects/sessionwiki_jev/run_qwen_stage2_modal.py, projects/sessionwiki_jev/eval_final_track2_modal.py.
 - **Nebius Token Factory + Tavily (`nebius`):** 2994 Token Factory calls (2,107,266 in / 1,213,805 out tokens, $4.4646 est.) paired with 50 Tavily searches (paygo_usage=0); code: projects/sessionwiki_jev/enrich_nebius.py, projects/sessionwiki_jev/build_oss_grounded_workspaces.py.
 - **Firecrawl (`firecrawl`):** 81 OSS markdown scrape credits tracked; code: projects/common/crawl_oss_grounding.py.
 - **OpenRouter (`openrouter`):** $1.1210 cumulative cross-family blind evaluation & judging ($15 capped grant); code: projects/common/openrouter_judge.py.
-- **Hugging Face Jobs (`hf`, non-partner compute telemetry):** $101.98 cumulative ($150 free compute grant; $0.00 billed).
+- **Hugging Face Jobs (`hf`, non-partner compute telemetry):** $103.49 cumulative ($150 free compute grant; $0.00 billed).
