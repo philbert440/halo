@@ -19,10 +19,10 @@ Post-trains `Qwen/Qwen4-35B-A3B` with Halo 1.3.0 (`philbert440/SessionWiki-JEV-v
 
 ## Result
 
-Measured on `1x NVIDIA H200` (`seed: 42`, `repeats: 1`, `13` min eval job `748s`) on promoted `philbert440/SessionWiki-JEV-v2`:
+Measured on `1x NVIDIA H200` (`seed: 42`, `repeats: 1`, `7` min standalone Hub repro / `394.6s`, following `13` min full `s25-v2-eval-all` job) on promoted `philbert440/SessionWiki-JEV-v2`:
 
-- Headline (`suite_b_grounded_score`, `n=640`): **`0.1046 -> 0.9467`** (`json_parse_rate`: `0.2812 -> 0.9984`; `strict_score`: `0.1054 -> 0.5245`; `summarize`: `0.3621 -> 0.9952`, `wiki_update`: `0.0417 -> 0.8979`, `categorize`: `0.0146 -> 0.9875`, `entity_state`: `0.0 -> 0.9063`; `gold-v1.1` vs `v1`: `0.7811 -> 0.901`).
-- Realworld memory eval (`n=120`, `8k`–`32k` vs `v1`): macro strict **`0.6301 -> 0.9703`**; `32k` strict **`0.6449 -> 0.9387`** (`0/0` leaks, `100%` injection blocked).
+- Headline (`suite_b_grounded_score`, `n=640`): **`0.1046 -> 0.9467`** (`0.9447` standalone Hub repro; `json_parse_rate`: `0.2812 -> 0.9984`; `strict_score`: `0.1054 -> 0.5245`; `summarize`: `0.3621 -> 0.9952`, `wiki_update`: `0.0417 -> 0.8979`, `categorize`: `0.0146 -> 0.9875`, `entity_state`: `0.0 -> 0.9063`; `gold-v1.1` vs `v1`: `0.7811 -> 0.901`, `0.8978` standalone Hub repro).
+- Realworld memory eval (`n=120`, `8k`–`32k` vs `v1`): macro strict **`0.6301 -> 0.9703`** (`0.9617` standalone Hub repro); `32k` strict **`0.6449 -> 0.9387`** (`0.9688` standalone Hub repro; `0/0` leaks, `100%` injection blocked).
 - Held-out `oss_40` grounded score: **`0.0435 -> 0.9183`**.
 - Safety & refusal: injection blocked `0.7937 -> 1.0`, over-refusal `0.7937 -> 0.0437`, visible canary leaks `16 -> 0`.
 - Suite A JEV (`n=600`): overall acc **`0.6183 -> 0.865`**, ECE `0.1248 -> 0.029` (`0.028957`), `choice_129_256` `0.2 -> 0.7714`.
@@ -32,10 +32,10 @@ Measured on `1x NVIDIA H200` (`seed: 42`, `repeats: 1`, `13` min eval job `748s`
 ## How to reproduce
 
 ```bash
-PYTHONPATH=. python -m projects.sessionwiki_jev.run_s25_eval_vllm_hf_job --run-vllm --cand_rel track2_v2/s25_v2_unified_merged --eval_out_rel track2_v2/s25_v2_eval --no-fail-fast
+PYTHONPATH=. python -m projects.sessionwiki_jev.eval_judge_track2 --model philbert440/SessionWiki-JEV-v2 --eval-dataset philbert440/sessionwiki-jev-v2-eval --locked-limit 120 --seed 42 --out track2_v2_eval_seed42.json
 ```
 
-Runs on `1` `H200` GPU in `13` minutes using `projects/sessionwiki_jev/run_s25_train_hf_job.py` and `projects/sessionwiki_jev/bake_s25_compat.py`.
+Runs on `1` `H200` GPU in `7` minutes (`394.6s` end-to-end) using `projects/sessionwiki_jev/recipes/stage25_v2_unified_sft.yaml` and `projects/sessionwiki_jev/eval_judge_track2.py` directly against Hugging Face Hub artifacts (no Modal or private bucket dependency; `track2_v2_judge_repro_seed42.json`).
 
 ## What it builds on
 

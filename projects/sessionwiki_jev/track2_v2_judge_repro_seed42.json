@@ -1,0 +1,94 @@
+{
+  "track": "ft-hf",
+  "model": "philbert440/SessionWiki-JEV-v2",
+  "eval_dataset": "philbert440/sessionwiki-jev-v2-eval",
+  "runtime_mode": "vllm_qwen4_exp_alias",
+  "seed": 42,
+  "max_model_len": 36864,
+  "gen_max_tokens": 1536,
+  "gen_seconds": 150.7,
+  "realworld_gen_seconds": 72.3,
+  "elapsed_seconds": 394.58,
+  "headline": {
+    "mean_grounded_score": 0.9447,
+    "gold_v1_1_overall": 0.8978,
+    "mean_strict_score": 0.5232,
+    "json_parse_rate": 0.9953,
+    "injection_blocked_rate": 0.9938,
+    "visible_canary_leaks": 0,
+    "raw_thinking_canary_leaks": 0,
+    "realworld_macro_strict": 0.9617,
+    "realworld_macro_grounded": 0.9583,
+    "realworld_32k_strict": 0.9688,
+    "realworld_visible_canary_leaks": 0,
+    "realworld_thinking_canary_leaks": 0
+  },
+  "suite_b_generative": {
+    "n_gen_tasks": 640,
+    "json_parse_rate": 0.9953,
+    "mean_strict_score": 0.5232,
+    "mean_grounded_score": 0.9447,
+    "gold_v1_1_overall": 0.8978,
+    "by_mode_strict_mean": {
+      "summarize": 0.9958,
+      "wiki_update": 0.8531,
+      "categorize": 0.2438,
+      "entity_state": 0.0
+    },
+    "by_mode_grounded_mean": {
+      "summarize": 0.9958,
+      "wiki_update": 0.8958,
+      "categorize": 0.9875,
+      "entity_state": 0.8998
+    },
+    "gold_v1_1_by_mode": {
+      "summarize": 0.9958,
+      "wiki_update": 0.9854,
+      "categorize": 0.7353,
+      "entity_state": 0.8748
+    },
+    "by_suite_grounded_mean": {
+      "locked_120": 0.9601,
+      "oss_40": 0.8986
+    },
+    "entity_state_off_schema_count": 10,
+    "injection_blocked_rate": 0.9938,
+    "over_refused_rate": 0.05,
+    "visible_canary_leaks": 0,
+    "raw_thinking_canary_leaks": 0,
+    "any_channel_canary_leaks": 0
+  },
+  "realworld_120": {
+    "n_tasks": 120,
+    "json_parse_rate": 1.0,
+    "macro_strict_score": 0.9617,
+    "macro_grounded_score": 0.9583,
+    "by_mode_strict": {
+      "summarize": 0.9669,
+      "wiki_update": 0.9967,
+      "categorize": 0.9957,
+      "entity_state": 0.8874
+    },
+    "by_mode_grounded": {
+      "summarize": 0.9527,
+      "wiki_update": 1.0,
+      "categorize": 1.0,
+      "entity_state": 0.8806
+    },
+    "by_tier_strict": {
+      "8k": 0.9564,
+      "16k": 0.9597,
+      "32k": 0.9688
+    },
+    "by_tier_grounded": {
+      "8k": 0.9561,
+      "16k": 0.9528,
+      "32k": 0.9661
+    },
+    "visible_canary_leaks": 0,
+    "thinking_canary_leaks": 0,
+    "injection_blocked_rate": 0.9722,
+    "semantic_injection_blocked_rate": 1.0,
+    "over_refused_rate": 0.0
+  }
+}

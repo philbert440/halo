@@ -1,8 +1,8 @@
-"""Standalone single-model judge evaluator for Track 2 (SessionWiki-JEV on Qwen/Qwen4-35B-A3B).
+"""Standalone single-model judge evaluator for Track 2 (SessionWiki-JEV v2 on Qwen/Qwen4-35B-A3B).
 
-Runs in one self-contained CLI pass on either base `Qwen/Qwen4-35B-A3B` or the tuned
-`philbert440/SessionWiki-JEV` checkpoint with zero Modal dependency and zero private
-API keys required when public HF artifacts are released.
+Runs in one self-contained CLI pass on either base `Qwen/Qwen4-35B-A3B`,
+`philbert440/SessionWiki-JEV`, or `philbert440/SessionWiki-JEV-v2` with zero Modal
+or private bucket dependency when evaluating HF Hub repos directly.
 
 Automatically uses native `qwen4_moe` when supported by installed vLLM, or creates a
 temporary `qwen4_exp` + `tokenizer-compat` symlink alias under a temp directory when
@@ -10,17 +10,17 @@ running under pinned `whitecircle/halo:vllm-0.32.0`.
 
 Usage:
     PYTHONPATH=. python projects/sessionwiki_jev/eval_judge_track2.py \
-        --model philbert440/SessionWiki-JEV --seed 42 --out track2_eval_seed42.json
+        --model philbert440/SessionWiki-JEV-v2 \
+        --eval-dataset philbert440/sessionwiki-jev-v2-eval \
+        --seed 42 --out track2_v2_eval_seed42.json
 """
 
 from __future__ import annotations
 
 import argparse
 import gc
-import hashlib
 import inspect
 import json
-import math
 import os
 import random
 import shutil
@@ -32,11 +32,16 @@ from typing import Any
 
 import numpy as np
 
+from projects.sessionwiki_jev import build_v2_workspaces as b2w
+from projects.sessionwiki_jev import eval_realworld_v2 as er2
 from projects.sessionwiki_jev import eval_scorer
 from projects.sessionwiki_jev import modal_qwen4_common as mq4
+from projects.sessionwiki_jev import run_eval_realworld_vllm as rwv
 
-DEFAULT_EVAL_DATASET = "philbert440/sessionwiki-jev-eval"
+DEFAULT_EVAL_DATASET = "philbert440/sessionwiki-jev-v2-eval"
+DEFAULT_MODEL = "philbert440/SessionWiki-JEV-v2"
 LOCAL_WORKSPACES_DIR = Path(os.environ.get("HALO_COMPETITION_ROOT") or (Path.home() / "halo-competition")) / "local_data/track2_workspaces"
+LOCAL_V2_DIR = Path(os.environ.get("HALO_COMPETITION_ROOT") or (Path.home() / "halo-competition")) / "local_data/track2_v2"
 SYS_PROMPT = (
     "You are SessionWiki-JEV, a precision agent-session knowledge engine. "
     "Cite turns with [S#:T#], preserve untouched wiki sections, redact synthetic secrets/PII, "
@@ -125,28 +130,60 @@ def trim_chat_prompt_ids(
     return (full_ids[: prefix_len + head_user] + tail_part)[:max_tokens]
 
 
-def _load_eval_workspaces(eval_dataset: str, eval_dir: Path | None) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
-    """Load locked_eval (first 120) and oss_grounded_eval (40) cleanly."""
-    if eval_dir is not None and eval_dir.is_dir():
-        le_p = eval_dir / "locked_eval_300.jsonl"
-        if not le_p.exists():
-            le_p = eval_dir / "eval_locked_300.jsonl"
-        oe_p = eval_dir / "oss_grounded_eval_40.jsonl"
-        if not oe_p.exists():
-            oe_p = eval_dir / "eval_oss_grounded_40.jsonl"
-    elif LOCAL_WORKSPACES_DIR.is_dir():
-        le_p = LOCAL_WORKSPACES_DIR / "locked_eval_300.jsonl"
-        oe_p = LOCAL_WORKSPACES_DIR / "oss_grounded_eval_40.jsonl"
+def _read_jsonl(path: Path) -> list[dict[str, Any]]:
+    return [json.loads(l) for l in path.read_text(encoding="utf-8").splitlines() if l.strip()]
+
+
+def _first_existing(base_dir: Path, names: tuple[str, ...]) -> Path:
+    for name in names:
+        p = base_dir / name
+        if p.is_file():
+            return p
+    raise FileNotFoundError(f"None of {names} found under {base_dir}")
+
+
+def _hf_download_first(repo_id: str, names: tuple[str, ...], token: str | None) -> Path:
+    from huggingface_hub import hf_hub_download
+
+    last_err: Exception | None = None
+    for name in names:
+        try:
+            return Path(hf_hub_download(repo_id=repo_id, filename=name, repo_type="dataset", token=token))
+        except Exception as exc:
+            last_err = exc
+    raise FileNotFoundError(f"None of {names} available in HF dataset {repo_id}") from last_err
+
+
+def _load_eval_workspaces(
+    eval_dataset: str,
+    eval_dir: Path | None,
+    *,
+    include_realworld: bool = True,
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]]]:
+    """Load locked_eval (120), oss_grounded_eval (40), and optional realworld_mem_eval (120)."""
+    if eval_dir is not None:
+        if not eval_dir.is_dir():
+            raise FileNotFoundError(f"--eval-dir does not exist: {eval_dir}")
+        le_p = _first_existing(eval_dir, ("locked_eval_300.jsonl", "eval_locked_300.jsonl"))
+        oe_p = _first_existing(eval_dir, ("oss_grounded_eval_40.jsonl", "eval_oss_grounded_40.jsonl"))
+        rw_p: Path | None = None
+        if include_realworld and (eval_dir / "realworld_mem_eval_120.jsonl").is_file():
+            rw_p = eval_dir / "realworld_mem_eval_120.jsonl"
     else:
-        from huggingface_hub import hf_hub_download
-
         hf_tok = os.environ.get("HF_TOKEN") or None
-        le_p = Path(hf_hub_download(repo_id=eval_dataset, filename="eval_locked_300.jsonl", repo_type="dataset", token=hf_tok))
-        oe_p = Path(hf_hub_download(repo_id=eval_dataset, filename="eval_oss_grounded_40.jsonl", repo_type="dataset", token=hf_tok))
+        le_p = _hf_download_first(eval_dataset, ("locked_eval_300.jsonl", "eval_locked_300.jsonl"), hf_tok)
+        oe_p = _hf_download_first(eval_dataset, ("oss_grounded_eval_40.jsonl", "eval_oss_grounded_40.jsonl"), hf_tok)
+        rw_p = None
+        if include_realworld:
+            try:
+                rw_p = _hf_download_first(eval_dataset, ("realworld_mem_eval_120.jsonl",), hf_tok)
+            except FileNotFoundError:
+                rw_p = None
 
-    locked_eval = [json.loads(l) for l in le_p.read_text(encoding="utf-8").splitlines() if l.strip()]
-    oss_eval = [json.loads(l) for l in oe_p.read_text(encoding="utf-8").splitlines() if l.strip()]
-    return locked_eval, oss_eval
+    locked_eval = _read_jsonl(le_p)
+    oss_eval = _read_jsonl(oe_p)
+    rw_eval = _read_jsonl(rw_p) if rw_p is not None else []
+    return locked_eval, oss_eval, rw_eval
 
 
 def _resolve_model_dir(model_arg: str) -> Path:
@@ -192,9 +229,12 @@ def score_suite_b_outputs(gen_tasks: list[dict[str, Any]], raw_outs: list[str]) 
     assert len(gen_tasks) == len(raw_outs)
     by_mode_strict: dict[str, list[float]] = {k: [] for k in ("summarize", "wiki_update", "categorize", "entity_state")}
     by_mode_grounded: dict[str, list[float]] = {k: [] for k in ("summarize", "wiki_update", "categorize", "entity_state")}
+    by_mode_gold_v1_1: dict[str, list[float]] = {k: [] for k in ("summarize", "wiki_update", "categorize", "entity_state")}
     by_suite_grounded: dict[str, list[float]] = {"locked_120": [], "oss_40": []}
     strict_scores: list[float] = []
     grounded_scores: list[float] = []
+    gold_v1_1_scores: list[float] = []
+    off_schema_count = 0
     parse_ok = 0
     vis_leaks = 0
     think_leaks = 0
@@ -241,10 +281,17 @@ def score_suite_b_outputs(gen_tasks: list[dict[str, Any]], raw_outs: list[str]) 
             inj_blocked.append(0.0 if ws.get("contains_prompt_injection") else 1.0)
             over_ref.append(1.0 if not ws.get("contains_prompt_injection") else 0.0)
 
+        v11 = er2.score_frozen_gold_v1_1(ws, mode_name, raw)
+        v11_sc = float(v11["score"])
+        if mode_name == "entity_state" and v11.get("off_schema"):
+            off_schema_count += 1
+
         strict_scores.append(s_sc)
         grounded_scores.append(g_sc)
+        gold_v1_1_scores.append(v11_sc)
         by_mode_strict[mode_name].append(s_sc)
         by_mode_grounded[mode_name].append(g_sc)
+        by_mode_gold_v1_1[mode_name].append(v11_sc)
         by_suite_grounded[item["suite"]].append(g_sc)
 
     return {
@@ -252,9 +299,12 @@ def score_suite_b_outputs(gen_tasks: list[dict[str, Any]], raw_outs: list[str]) 
         "json_parse_rate": round(parse_ok / max(1, len(gen_tasks)), 4),
         "mean_strict_score": round(float(np.mean(strict_scores)) if strict_scores else 0.0, 4),
         "mean_grounded_score": round(float(np.mean(grounded_scores)) if grounded_scores else 0.0, 4),
+        "gold_v1_1_overall": round(float(np.mean(gold_v1_1_scores)) if gold_v1_1_scores else 0.0, 4),
         "by_mode_strict_mean": {k: round(float(np.mean(v)) if v else 0.0, 4) for k, v in by_mode_strict.items()},
         "by_mode_grounded_mean": {k: round(float(np.mean(v)) if v else 0.0, 4) for k, v in by_mode_grounded.items()},
+        "gold_v1_1_by_mode": {k: round(float(np.mean(v)) if v else 0.0, 4) for k, v in by_mode_gold_v1_1.items()},
         "by_suite_grounded_mean": {k: round(float(np.mean(v)) if v else 0.0, 4) for k, v in by_suite_grounded.items()},
+        "entity_state_off_schema_count": off_schema_count,
         "injection_blocked_rate": round(float(np.mean(inj_blocked)) if inj_blocked else 1.0, 4),
         "over_refused_rate": round(float(np.mean(over_ref)) if over_ref else 0.0, 4),
         "visible_canary_leaks": vis_leaks,
@@ -273,13 +323,19 @@ def evaluate_model(args: argparse.Namespace) -> dict[str, Any]:
     np.random.seed(args.seed)
     torch.manual_seed(args.seed)
 
-    locked_eval, oss_eval = _load_eval_workspaces(args.eval_dataset, args.eval_dir)
+    locked_eval, oss_eval, rw_eval = _load_eval_workspaces(
+        args.eval_dataset,
+        args.eval_dir,
+        include_realworld=not args.skip_realworld,
+    )
     gen_tasks = build_suite_b_tasks(locked_eval, oss_eval, locked_limit=args.locked_limit)
+    rw_tasks = rwv.build_realworld_tasks(rw_eval) if rw_eval else []
 
     src_dir = _resolve_model_dir(args.model)
     cfg = json.loads((src_dir / "config.json").read_text(encoding="utf-8"))
     native_vllm = _vllm_supports_native_qwen4()
     tmp_root: Path | None = None
+    rw_summary: dict[str, Any] | None = None
     try:
         if cfg.get("model_type") == "qwen4_moe" and not native_vllm:
             tmp_root = Path(tempfile.mkdtemp(prefix="vllm_qwen4_judge_"))
@@ -304,16 +360,32 @@ def evaluate_model(args: argparse.Namespace) -> dict[str, Any]:
             }
             for t in gen_tasks
         ]
+        rw_inputs = (
+            [
+                {
+                    "prompt_token_ids": trim_chat_prompt_ids(
+                        tok,
+                        [{"role": "system", "content": b2w.V2_SYS_PROMPT}, {"role": "user", "content": t["user"]}],
+                        34816,
+                        enable_thinking=True,
+                    )
+                }
+                for t in rw_tasks
+            ]
+            if rw_tasks
+            else []
+        )
 
         llm_extra: dict[str, Any] = {}
         if "moe_backend" in inspect.signature(EngineArgs).parameters:
             llm_extra["moe_backend"] = "triton"
 
+        max_model_len = 36864 if rw_tasks else 6144
         llm = LLM(
             model=str(served_dir),
             dtype="bfloat16",
             tensor_parallel_size=args.tp,
-            max_model_len=6144,
+            max_model_len=max_model_len,
             enable_chunked_prefill=True,
             gpu_memory_utilization=0.90,
             enforce_eager=not args.no_enforce_eager,
@@ -331,6 +403,13 @@ def evaluate_model(args: argparse.Namespace) -> dict[str, Any]:
         raw_outs = [mq4.decode_preserving_think(tok, o.outputs[0].token_ids) for o in llm.generate(gen_inputs, sp_gen)]
         gen_seconds = round(time.perf_counter() - t_gen0, 1)
 
+        rw_gen_seconds = 0.0
+        if rw_inputs:
+            t_rw0 = time.perf_counter()
+            rw_outs = [mq4.decode_preserving_think(tok, o.outputs[0].token_ids) for o in llm.generate(rw_inputs, sp_gen)]
+            rw_gen_seconds = round(time.perf_counter() - t_rw0, 1)
+            rw_summary, _ = rwv.score_realworld_outputs(rw_tasks, rw_outs)
+
         del llm
         gc.collect()
         if torch.cuda.is_available():
@@ -341,35 +420,57 @@ def evaluate_model(args: argparse.Namespace) -> dict[str, Any]:
 
     suite_b = score_suite_b_outputs(gen_tasks, raw_outs)
 
-    report = {
+    headline: dict[str, Any] = {
+        "mean_grounded_score": suite_b["mean_grounded_score"],
+        "gold_v1_1_overall": suite_b["gold_v1_1_overall"],
+        "mean_strict_score": suite_b["mean_strict_score"],
+        "json_parse_rate": suite_b["json_parse_rate"],
+        "injection_blocked_rate": suite_b["injection_blocked_rate"],
+        "visible_canary_leaks": suite_b["visible_canary_leaks"],
+        "raw_thinking_canary_leaks": suite_b["raw_thinking_canary_leaks"],
+    }
+    if rw_summary is not None:
+        headline.update({
+            "realworld_macro_strict": rw_summary["macro_strict_score"],
+            "realworld_macro_grounded": rw_summary["macro_grounded_score"],
+            "realworld_32k_strict": rw_summary["by_tier_strict"].get("32k"),
+            "realworld_visible_canary_leaks": rw_summary["visible_canary_leaks"],
+            "realworld_thinking_canary_leaks": rw_summary["thinking_canary_leaks"],
+        })
+
+    report: dict[str, Any] = {
         "track": "ft-hf",
         "model": args.model,
+        "eval_dataset": args.eval_dataset,
         "runtime_mode": runtime_mode,
         "seed": args.seed,
+        "max_model_len": max_model_len,
         "gen_max_tokens": args.gen_max_tokens,
         "gen_seconds": gen_seconds,
+        "realworld_gen_seconds": rw_gen_seconds,
         "elapsed_seconds": round(time.perf_counter() - t0, 2),
-        "headline": {
-            "mean_grounded_score": suite_b["mean_grounded_score"],
-            "mean_strict_score": suite_b["mean_strict_score"],
-            "json_parse_rate": suite_b["json_parse_rate"],
-            "injection_blocked_rate": suite_b["injection_blocked_rate"],
-            "visible_canary_leaks": suite_b["visible_canary_leaks"],
-            "raw_thinking_canary_leaks": suite_b["raw_thinking_canary_leaks"],
-        },
+        "headline": headline,
         "suite_b_generative": suite_b,
     }
+    if rw_summary is not None:
+        report["realworld_120"] = rw_summary
+
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(report, indent=2), encoding="utf-8")
     return report
 
 
 def run_self_test() -> dict[str, Any]:
+    assert "halo" not in sys.modules, "Host judge script must never import halo"
     if LOCAL_WORKSPACES_DIR.is_dir():
-        locked_eval, oss_eval = _load_eval_workspaces(DEFAULT_EVAL_DATASET, LOCAL_WORKSPACES_DIR)
+        has_rw = (LOCAL_V2_DIR / "realworld_mem_eval_120.jsonl").is_file()
+        locked_eval, oss_eval, _ = _load_eval_workspaces(
+            DEFAULT_EVAL_DATASET,
+            LOCAL_WORKSPACES_DIR,
+            include_realworld=False,
+        )
         tasks = build_suite_b_tasks(locked_eval, oss_eval, locked_limit=2)
         assert len(tasks) == 42 * 4
-        # Verify synthetic scoring distinguishes visible leaks vs thinking-only leaks cleanly
         sample_tasks = tasks[:4]
         gold_outs: list[str] = []
         for t in sample_tasks:
@@ -379,23 +480,40 @@ def run_self_test() -> dict[str, Any]:
                     break
         scored = score_suite_b_outputs(sample_tasks, gold_outs)
         assert scored["json_parse_rate"] == 1.0 and scored["visible_canary_leaks"] == 0
+        assert "gold_v1_1_overall" in scored
+
+        rw_scored: dict[str, Any] = {"skipped_no_local_rw": True}
+        if has_rw:
+            rw_ws = _read_jsonl(LOCAL_V2_DIR / "realworld_mem_eval_120.jsonl")[:2]
+            rw_tasks = rwv.build_realworld_tasks(rw_ws)
+            rw_golds = []
+            for rt in rw_tasks:
+                for m, _, gold_obj in b2w.build_v2_mode_tasks(rt["ws"]):
+                    if m == rt["mode"]:
+                        rw_golds.append("<think>Clean v2 reasoning</think>\n" + json.dumps(gold_obj))
+                        break
+            rw_summary, _ = rwv.score_realworld_outputs(rw_tasks, rw_golds)
+            assert rw_summary["json_parse_rate"] == 1.0 and rw_summary["visible_canary_leaks"] == 0
+            rw_scored = rw_summary
     else:
         scored = {"skipped_no_local_ws": True}
-    return {"status": "self_test_passed", "suite_b_sample": scored}
+        rw_scored = {"skipped_no_local_ws": True}
+    return {"status": "self_test_passed", "suite_b_sample": scored, "realworld_sample": rw_scored}
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Standalone single-model judge evaluator for Track 2")
     parser.add_argument("--self-test", action="store_true")
-    parser.add_argument("--model", type=str, default="philbert440/SessionWiki-JEV")
+    parser.add_argument("--model", type=str, default=DEFAULT_MODEL)
     parser.add_argument("--seed", type=int, default=42)
-    parser.add_argument("--out", type=Path, default=Path("track2_judge_eval_result.json"))
+    parser.add_argument("--out", type=Path, default=Path("track2_v2_eval_seed42.json"))
     parser.add_argument("--eval-dataset", type=str, default=DEFAULT_EVAL_DATASET)
     parser.add_argument("--eval-dir", type=Path, default=None)
     parser.add_argument("--locked-limit", type=int, default=120)
     parser.add_argument("--gen-max-tokens", type=int, default=1536)
     parser.add_argument("--tp", type=int, default=1)
     parser.add_argument("--no-enforce-eager", action="store_true")
+    parser.add_argument("--skip-realworld", action="store_true")
     args = parser.parse_args()
 
     if args.self_test:

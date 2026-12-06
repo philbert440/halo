@@ -1,0 +1,38 @@
+model_name_or_path: /tmp/s25_v2_work/s2_nowc_merged
+text_only_model: false
+attn_implementation: sdpa
+pad_token: "<|endoftext|>"
+moe_balancing: none
+use_peft: true
+lora_r: 32
+lora_alpha: 64
+lora_dropout: 0.0
+lora_target_modules: '^model\.language_model\.layers\.\d+\.(?:self_attn\.(?:q_proj|k_proj|v_proj|o_proj)|linear_attn\.(?:in_proj_qkv|in_proj_z|in_proj_a|in_proj_b|out_proj))$'
+dataset: /tmp/s25_v2_work/baked_s25_v2_compat_16k
+train_on_completions_only: false
+packing: true
+max_length: 16384
+liger_kernel_config:
+  fused_linear_cross_entropy: true
+per_device_train_batch_size: 1
+per_device_eval_batch_size: 1
+gradient_accumulation_steps: 10
+max_steps: 112
+warmup_steps: 11
+learning_rate: 3.0e-05
+lr_scheduler_type: cosine
+save_strategy: steps
+save_steps: 56
+save_only_model: true
+save_total_limit: 2
+eval_strategy: steps
+eval_steps: 56
+gradient_checkpointing: true
+gradient_checkpointing_kwargs:
+  use_reentrant: true
+output_dir: /tmp/s25_v2_work/sft_out
+logging_steps: 1
+logging_first_step: true
+report_to: none
+remove_unused_columns: false
+dataloader_num_workers: 2
