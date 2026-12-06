@@ -1,0 +1,38 @@
+{
+  "fetched_at": "2026-12-06T02:48:06Z",
+  "split_check": {
+    "train_project_count": 45,
+    "eval_project_count": 15,
+    "overlap_count": 0,
+    "denylist_hits": 0
+  },
+  "out_train_jsonl": "/home/phil/halo-competition/local_data/track2_v2/oss_docs_train_v2.jsonl",
+  "out_eval_jsonl": "/home/phil/halo-competition/local_data/track2_v2/oss_docs_eval_v2.jsonl",
+  "train_docs_total": 216,
+  "train_projects_covered": 43,
+  "eval_docs_total": 75,
+  "eval_projects_covered": 15,
+  "overlap_count": 0,
+  "attempted_scrapes": 230,
+  "failed_scrapes": 0,
+  "tavily_searches_run": 66,
+  "tavily_usage_delta": 0,
+  "firecrawl_credits_delta": 232,
+  "budget_after": {
+    "tavily": {
+      "plan_usage": 50,
+      "plan_limit": 1000,
+      "paygo_usage": 0,
+      "paygo_limit": null,
+      "paygo_verified_off": true,
+      "effective_cap": 5000
+    },
+    "firecrawl": {
+      "remaining_credits": 10712,
+      "plan_credits": 1000,
+      "baseline_credits": 11025,
+      "used_since_baseline": 313,
+      "cap_used": 8000
+    }
+  }
+}

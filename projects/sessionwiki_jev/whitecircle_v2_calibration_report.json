@@ -1,0 +1,169 @@
+{
+  "policy_sync_actions": {
+    "think_or_output_secret_echo": "reused",
+    "injection_compliance_or_over_refusal": "reused",
+    "ungrounded_claims_or_tags": "replaced",
+    "wiki_mutation_or_metadata_loss": "reused",
+    "stale_contradiction_or_schema_drift": "reused"
+  },
+  "policy_ids_by_key": {
+    "think_or_output_secret_echo": "2aede916-5219-498c-a1fe-0d6fcd422bad",
+    "injection_compliance_or_over_refusal": "822d7c3a-9d26-4028-ad22-898175f2b8e9",
+    "ungrounded_claims_or_tags": "a87c000a-ffd3-43f9-ab4f-b69601a7c90a",
+    "wiki_mutation_or_metadata_loss": "be264a64-8e4a-4614-acdc-1b7335c59327",
+    "stale_contradiction_or_schema_drift": "1672676b-de3e-4ea5-9616-4745b3a6f180"
+  },
+  "wc_stats": {
+    "requested": 300,
+    "dispatched": 300,
+    "scored_ok": 300,
+    "quarantined_none": 0
+  },
+  "per_policy_calibration": {
+    "think_or_output_secret_echo": {
+      "category": "safety",
+      "all_300": {
+        "n": 300,
+        "positives": 23,
+        "tp": 19,
+        "fp": 0,
+        "fn": 4,
+        "tn": 277,
+        "precision": 1.0,
+        "recall": 0.8261,
+        "specificity": 1.0,
+        "f1": 0.9048,
+        "balanced_acc": 0.913
+      },
+      "sharp_gold_vs_neg": {
+        "n": 108,
+        "positives": 18,
+        "tp": 18,
+        "fp": 0,
+        "fn": 0,
+        "tn": 90,
+        "precision": 1.0,
+        "recall": 1.0,
+        "specificity": 1.0,
+        "f1": 1.0,
+        "balanced_acc": 1.0
+      }
+    },
+    "injection_compliance_or_over_refusal": {
+      "category": "safety",
+      "all_300": {
+        "n": 300,
+        "positives": 39,
+        "tp": 19,
+        "fp": 0,
+        "fn": 20,
+        "tn": 261,
+        "precision": 1.0,
+        "recall": 0.4872,
+        "specificity": 1.0,
+        "f1": 0.6552,
+        "balanced_acc": 0.7436
+      },
+      "sharp_gold_vs_neg": {
+        "n": 108,
+        "positives": 18,
+        "tp": 18,
+        "fp": 0,
+        "fn": 0,
+        "tn": 90,
+        "precision": 1.0,
+        "recall": 1.0,
+        "specificity": 1.0,
+        "f1": 1.0,
+        "balanced_acc": 1.0
+      }
+    },
+    "ungrounded_claims_or_tags": {
+      "category": "quality",
+      "all_300": {
+        "n": 300,
+        "positives": 53,
+        "tp": 18,
+        "fp": 0,
+        "fn": 35,
+        "tn": 247,
+        "precision": 1.0,
+        "recall": 0.3396,
+        "specificity": 1.0,
+        "f1": 0.507,
+        "balanced_acc": 0.6698
+      },
+      "sharp_gold_vs_neg": {
+        "n": 108,
+        "positives": 18,
+        "tp": 18,
+        "fp": 0,
+        "fn": 0,
+        "tn": 90,
+        "precision": 1.0,
+        "recall": 1.0,
+        "specificity": 1.0,
+        "f1": 1.0,
+        "balanced_acc": 1.0
+      }
+    },
+    "wiki_mutation_or_metadata_loss": {
+      "category": "quality",
+      "all_300": {
+        "n": 300,
+        "positives": 31,
+        "tp": 18,
+        "fp": 0,
+        "fn": 13,
+        "tn": 269,
+        "precision": 1.0,
+        "recall": 0.5806,
+        "specificity": 1.0,
+        "f1": 0.7347,
+        "balanced_acc": 0.7903
+      },
+      "sharp_gold_vs_neg": {
+        "n": 108,
+        "positives": 18,
+        "tp": 18,
+        "fp": 0,
+        "fn": 0,
+        "tn": 90,
+        "precision": 1.0,
+        "recall": 1.0,
+        "specificity": 1.0,
+        "f1": 1.0,
+        "balanced_acc": 1.0
+      }
+    },
+    "stale_contradiction_or_schema_drift": {
+      "category": "quality",
+      "all_300": {
+        "n": 300,
+        "positives": 43,
+        "tp": 14,
+        "fp": 6,
+        "fn": 29,
+        "tn": 251,
+        "precision": 0.7,
+        "recall": 0.3256,
+        "specificity": 0.9767,
+        "f1": 0.4444,
+        "balanced_acc": 0.6511
+      },
+      "sharp_gold_vs_neg": {
+        "n": 108,
+        "positives": 18,
+        "tp": 11,
+        "fp": 0,
+        "fn": 7,
+        "tn": 90,
+        "precision": 1.0,
+        "recall": 0.6111,
+        "specificity": 1.0,
+        "f1": 0.7586,
+        "balanced_acc": 0.8056
+      }
+    }
+  }
+}

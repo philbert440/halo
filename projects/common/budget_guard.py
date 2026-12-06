@@ -10,6 +10,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import time
 from pathlib import Path
@@ -21,9 +22,10 @@ try:
 except ImportError:
     requests = None  # type: ignore[assignment]
 
-CONTEST_ENV_PATH = Path("/home/phil/.config/whitecircle-halo/contest.env")
-LEDGER_PATH = Path("/home/phil/halo-competition/spend_ledger.json")
-LEDGER_LOCK_PATH = Path("/home/phil/halo-competition/spend_ledger.json.lock")
+HALO_COMPETITION_ROOT = Path(os.environ.get("HALO_COMPETITION_ROOT") or (Path.home() / "halo-competition"))
+CONTEST_ENV_PATH = Path(os.environ.get("CONTEST_ENV_PATH") or (Path.home() / ".config/whitecircle-halo/contest.env"))
+LEDGER_PATH = Path(os.environ.get("HALO_SPEND_LEDGER") or (HALO_COMPETITION_ROOT / "spend_ledger.json"))
+LEDGER_LOCK_PATH = Path(f"{LEDGER_PATH}.lock")
 
 BLOCKED_PROVIDERS = frozenset({"baseten", "mistral", "openai", "brev"})
 
@@ -41,6 +43,8 @@ HF_GPU_RATES_USD_PER_HR: dict[str, float] = {
 NEBIUS_PRICING_PER_1M: dict[str, tuple[float, float]] = {
     "deepseek-ai/DeepSeek-V4.1-Flash-1017": (0.60, 2.40),
     "zai-org/GLM-5.3-Flash": (0.60, 2.40),
+    "zai-org/GLM-5.4": (0.60, 2.40),
+    "moonshotai/Kimi-K3.1-Pro": (1.00, 3.00),
 }
 NEBIUS_FALLBACK_PER_1M = (1.00, 3.00)
 
@@ -88,10 +92,14 @@ def _find_bin(name: str) -> str:
     found = shutil.which(name)
     if found:
         return found
-    local_candidate = Path.home() / ".local" / "bin" / name
-    if local_candidate.exists():
-        return str(local_candidate)
-    raise RuntimeError(f"Required CLI binary not found on PATH or ~/.local/bin: {name}")
+    for candidate in (
+        Path.home() / ".local" / "bin" / name,
+        Path(sys.executable).parent / name,
+        HALO_COMPETITION_ROOT / ".venv" / "bin" / name,
+    ):
+        if candidate.exists():
+            return str(candidate)
+    raise RuntimeError(f"Required CLI binary not found on PATH, ~/.local/bin, or venv: {name}")
 
 
 @contextlib.contextmanager
@@ -130,7 +138,7 @@ def assert_provider_allowed(provider: str) -> None:
         )
 
 
-def check_hf_jobs_budget(cap_usd: float = 115.0, extra_est_usd: float = 0.0) -> dict[str, Any]:
+def check_hf_jobs_budget(cap_usd: float = 140.0, extra_est_usd: float = 0.0) -> dict[str, Any]:
     """Sum HF Jobs runtime charges from `hf jobs ps -a --format json` and enforce cap."""
     hf_bin = _find_bin("hf")
     proc = subprocess.run(
@@ -181,7 +189,7 @@ def check_hf_jobs_budget(cap_usd: float = 115.0, extra_est_usd: float = 0.0) -> 
 
 
 def check_modal_budget(
-    cap_usd: float = 150.0,
+    cap_usd: float = 200.0,
     extra_est_usd: float = 0.0,
     require_zero_billed: bool = True,
 ) -> dict[str, Any]:
@@ -324,7 +332,7 @@ def _http_get_json(url: str, headers: dict[str, str], timeout: int = 20) -> dict
         return dict(json.loads(resp.read().decode("utf-8")))
 
 
-def check_firecrawl_budget(cap_used: int = 4500, baseline_credits: int = 11025) -> dict[str, Any]:
+def check_firecrawl_budget(cap_used: int = 8000, baseline_credits: int = 11025) -> dict[str, Any]:
     """Query Firecrawl `/v2/team/credit-usage` and guard credit burn."""
     assert_provider_allowed("firecrawl")
     key = _get_secret("FIRECRAWL_API_KEY")
@@ -413,7 +421,7 @@ def check_openrouter_budget(cap_usd: float = 12.0) -> dict[str, Any]:
     return summary
 
 
-def record_whitecircle_calls(n_calls: int, cap_calls: int = 72000) -> dict[str, Any]:
+def record_whitecircle_calls(n_calls: int, cap_calls: int = 26500) -> dict[str, Any]:
     """Track White Circle API policy checks (`$0.0025/req`) against promo credit cap."""
     assert_provider_allowed("white_circle")
     with _locked_ledger() as ledger:

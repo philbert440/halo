@@ -1,0 +1,70 @@
+{
+  "model_id": "Qwen/Qwen4-35B-A3B",
+  "verbalizer_sha256": "2a5d8ab7fa5c4395c1c40b8d46dc5edd698322e3205b8eadc9631cef42e29b07",
+  "max_length": 16384,
+  "dry_limit": 0,
+  "sft_raw_rows": 2098,
+  "sft_kept_rows": 2093,
+  "sft_skipped_too_long": 5,
+  "sft_mode_counts": {
+    "categorize": 401,
+    "wiki_update": 603,
+    "entity_state": 787,
+    "summarize": 302
+  },
+  "sft_thinking_counts": {
+    "true": 1787,
+    "false": 306
+  },
+  "sft_supervised_tokens": 494480,
+  "s1_unique_kept": 7280,
+  "s1_choice_count": 5120,
+  "s1_nonchoice_count": 2160,
+  "s1_choice_to_nonchoice_ratio": 2.3704,
+  "s1_slots_covered": 264,
+  "min_slot_count_0_263": 20,
+  "s1_supervised_tokens": 7280,
+  "s1_sup_share": 0.0138,
+  "general_rows_kept": 143,
+  "general_supervised_tokens": 26765,
+  "general_sup_by_source": {
+    "gsm8k": 8843,
+    "helpsteer2": 8883,
+    "ultrachat": 9039
+  },
+  "gen_sup_share": 0.0506,
+  "decontamination": {
+    "core_holdout_counts": {
+      "TIGER-Lab/MMLU-Pro:test": 24062,
+      "openai/gsm8k:test": 1319,
+      "google/IFEval:train": 541,
+      "PolyAI/banking77:test": 3080,
+      "clinc/clinc_oos:test": 5433,
+      "deepset/prompt-injections:test": 116
+    },
+    "extra_holdout_counts": {
+      "cal_200.jsonl": 200,
+      "locked_eval_300.jsonl": 300,
+      "oss_grounded_eval_40.jsonl": 40,
+      "realworld_mem_eval_120": 150
+    },
+    "sft_removed": 0,
+    "s1_removed": 0,
+    "general_removed": 0,
+    "removed_total": 0,
+    "sft_per_source": {}
+  },
+  "packed_train_rows": 1457,
+  "packed_val_rows": 30,
+  "total_packed_train_tokens": 23840326,
+  "packing_efficiency": 0.9987,
+  "zero_canary_leaks_verified": true,
+  "zero_eval_overlap_verified": true,
+  "dataset_dir": "/home/phil/halo-competition/local_data/track2_v2/baked_s1b_v2_16k",
+  "bucket_upload": {
+    "bucket_id": "philbert440/halo-runs",
+    "prefix": "track2_v2/baked_s1b_v2_16k",
+    "files_uploaded": 9,
+    "private": true
+  }
+}

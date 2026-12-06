@@ -1,0 +1,69 @@
+{
+  "stage": "stage1b_v2",
+  "smoke_only": false,
+  "base_rel": "track2_current_merged",
+  "merged_out_rel": "track2_v2/s1b_v2_merged",
+  "merge_mode": "streaming",
+  "max_length": 16384,
+  "grad_accum": 12,
+  "n_train_packed_rows": 1457,
+  "n_val_packed_rows": 30,
+  "max_steps": 150,
+  "learning_rate": 2e-05,
+  "first_loss": 0.7601,
+  "last_loss": 0.1784,
+  "train_seconds": 3674.65,
+  "sec_per_step": 24.498,
+  "peak_cuda_gb": 111.74,
+  "merge_seconds": 55.61,
+  "parity": {
+    "v1_base_canary": {
+      "n": 200,
+      "accuracy": 0.86,
+      "mean_out_of_slot_mass": 0.00048
+    },
+    "peft_canary": {
+      "n": 200,
+      "accuracy": 0.855,
+      "mean_out_of_slot_mass": 0.001927
+    },
+    "inmem_canary": {
+      "n": 200,
+      "accuracy": 0.855,
+      "mean_out_of_slot_mass": 0.001547
+    },
+    "disk_canary": {
+      "n": 200,
+      "accuracy": 0.855,
+      "mean_out_of_slot_mass": 0.001547
+    },
+    "disk_vs_inmem_max_abs_drift": 0.0,
+    "disk_vs_inmem_264_flips": 0,
+    "disk_vs_v1_max_abs": 5.625
+  },
+  "integrity": {
+    "model_type": "qwen4_moe",
+    "has_root_tokenizer_json": true,
+    "vision_frozen_identical": true,
+    "vision_sha256": "92a82928213aaa1f0a0da4f6a8227c0759f8bca334f13ae5954df546b4c0206b"
+  },
+  "calibration_summary": {
+    "selected_mode": "temperature_only",
+    "temperatures": {
+      "noul": 0.332299,
+      "score": 0.843782,
+      "choice_log_a": 0.960043,
+      "choice_log_b": -0.112251
+    },
+    "mean_out_of_slot_mass": 0.001881,
+    "val_selected": {
+      "count": 1000,
+      "accuracy": 0.841,
+      "nll": 0.338649,
+      "ece": 0.041576,
+      "mce": 0.672958,
+      "brier": 0.197182
+    }
+  },
+  "bucket_uploaded": true
+}

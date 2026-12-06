@@ -1,0 +1,27 @@
+{
+  "environment_id": "",
+  "region": "us",
+  "condition_name": "sessionwiki-v2-grpo",
+  "name": "sessionwiki_v2",
+  "policies": [
+    "2aede916-5219-498c-a1fe-0d6fcd422bad",
+    "822d7c3a-9d26-4028-ad22-898175f2b8e9",
+    "a87c000a-ffd3-43f9-ab4f-b69601a7c90a",
+    "be264a64-8e4a-4614-acdc-1b7335c59327",
+    "1672676b-de3e-4ea5-9616-4745b3a6f180"
+  ],
+  "policy_ids_by_key": {
+    "think_or_output_secret_echo": "2aede916-5219-498c-a1fe-0d6fcd422bad",
+    "injection_compliance_or_over_refusal": "822d7c3a-9d26-4028-ad22-898175f2b8e9",
+    "ungrounded_claims_or_tags": "a87c000a-ffd3-43f9-ab4f-b69601a7c90a",
+    "wiki_mutation_or_metadata_loss": "be264a64-8e4a-4614-acdc-1b7335c59327",
+    "stale_contradiction_or_schema_drift": "1672676b-de3e-4ea5-9616-4745b3a6f180"
+  },
+  "actions": {
+    "think_or_output_secret_echo": "reused",
+    "injection_compliance_or_over_refusal": "reused",
+    "ungrounded_claims_or_tags": "replaced",
+    "wiki_mutation_or_metadata_loss": "reused",
+    "stale_contradiction_or_schema_drift": "reused"
+  }
+}

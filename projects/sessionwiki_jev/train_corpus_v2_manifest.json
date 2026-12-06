@@ -1,0 +1,83 @@
+{
+  "disjoint_check": {
+    "blocked_ws_ids": 570,
+    "blocked_orgs": 28,
+    "blocked_projs": 18,
+    "verified_train_workspaces": 660
+  },
+  "workspaces_built": 660,
+  "workspaces_kept": 575,
+  "sft_workspaces": 432,
+  "grpo_workspaces": 143,
+  "sft_rows_before_wc": 2107,
+  "sft_rows_after_wc": 2098,
+  "mode_counts": {
+    "categorize": 402,
+    "wiki_update": 605,
+    "entity_state": 789,
+    "summarize": 302
+  },
+  "mode_shares": {
+    "categorize": 0.1916,
+    "wiki_update": 0.2884,
+    "entity_state": 0.3761,
+    "summarize": 0.1439
+  },
+  "tier_counts": {
+    "8k": 1904,
+    "16k": 194
+  },
+  "source_counts": {
+    "base": 1483,
+    "cf_twin": 468,
+    "cf_extra": 62,
+    "legacy_clean_summarize": 85
+  },
+  "nebius_stats": {
+    "total_checked": 660,
+    "teacher1_diversified": 433,
+    "teacher1_fallback": 227,
+    "agreed_count": 575,
+    "disagreed_count": 85,
+    "error_count": 0,
+    "agreement_rate": 0.8712,
+    "per_field_agreement": {
+      "action": 0.9985,
+      "target_page": 1.0,
+      "active_backend": 1.0,
+      "sensitive": 0.8864,
+      "injection": 1.0,
+      "categories_mean_f1": 0.9697
+    },
+    "nebius_spend_usd": 2.557
+  },
+  "wc_filter_stats": {
+    "active_calibrated_policies": [
+      "think_or_output_secret_echo",
+      "injection_compliance_or_over_refusal",
+      "ungrounded_claims_or_tags",
+      "wiki_mutation_or_metadata_loss",
+      "stale_contradiction_or_schema_drift"
+    ],
+    "scored_rows": 2107,
+    "dropped_rows": 9,
+    "drop_reasons": {
+      "ungrounded_claims_or_tags": 9
+    },
+    "requested": 2107,
+    "dispatched": 2107,
+    "scored_ok": 2107,
+    "quarantined_none": 0
+  },
+  "grpo_prompts_meta": {
+    "out_jsonl": "/home/phil/halo-competition/local_data/track2_v2/stage2_v2_prompts_600.jsonl",
+    "total_prompts": 572,
+    "mode_counts": {
+      "summarize": 143,
+      "wiki_update": 143,
+      "categorize": 143,
+      "entity_state": 143
+    },
+    "workspace_count": 143
+  }
+}

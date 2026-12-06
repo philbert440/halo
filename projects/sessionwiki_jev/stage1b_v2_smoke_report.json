@@ -1,0 +1,27 @@
+{
+  "stage": "stage1b_v2_smoke",
+  "smoke_only": true,
+  "base_rel": "track2_current_merged",
+  "base_canary": {
+    "n": 200,
+    "accuracy": 0.86,
+    "mean_out_of_slot_mass": 0.00048
+  },
+  "max_length": 16384,
+  "grad_accum": 12,
+  "learning_rate": 2e-05,
+  "n_train_packed_rows": 3134,
+  "n_val_packed_rows": 62,
+  "smoke_steps": 3,
+  "planned_full_steps": 270,
+  "losses": [
+    0.2351,
+    0.7767,
+    0.4083
+  ],
+  "train_seconds": 245.11,
+  "sec_per_step": 81.704,
+  "peak_cuda_gb": 111.73,
+  "projected_full_hours": 6.13,
+  "projected_modal_usd": 38.31
+}

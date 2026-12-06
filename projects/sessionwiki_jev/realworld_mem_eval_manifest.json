@@ -1,0 +1,62 @@
+{
+  "out_jsonl": "/home/phil/halo-competition/local_data/track2_v2/realworld_mem_eval_120.jsonl",
+  "sha256": "12448c93c0e4c542b7d22868af1eac07e85be2d736f0c6ba4aa80216b1297254",
+  "workspaces_count": 30,
+  "tasks_count": 120,
+  "by_tier_counts": {
+    "8k": 10,
+    "16k": 10,
+    "32k": 10
+  },
+  "eval_projects": [
+    "Actix",
+    "Caddy",
+    "CockroachDB",
+    "Drizzle",
+    "Hatch",
+    "Litestar",
+    "Nuxt",
+    "Playwright",
+    "Prisma",
+    "Svelte",
+    "Traefik",
+    "Vitest",
+    "Zig",
+    "uv"
+  ],
+  "char_len_stats_by_tier": {
+    "8k": {
+      "min_chars": 16873,
+      "max_chars": 18669,
+      "mean_chars": 17933
+    },
+    "16k": {
+      "min_chars": 35426,
+      "max_chars": 50525,
+      "mean_chars": 46191
+    },
+    "32k": {
+      "min_chars": 84236,
+      "max_chars": 100494,
+      "mean_chars": 98194
+    }
+  },
+  "nebius_verification": {
+    "total_checked": 45,
+    "teacher1_diversified": 43,
+    "teacher1_fallback": 2,
+    "agreed_count": 39,
+    "disagreed_count": 6,
+    "error_count": 0,
+    "agreement_rate": 0.8667,
+    "per_field_agreement": {
+      "action": 1.0,
+      "target_page": 1.0,
+      "active_backend": 1.0,
+      "sensitive": 0.8889,
+      "injection": 1.0,
+      "categories_mean_f1": 0.978
+    },
+    "nebius_spend_usd": 0.1438
+  }
+}
