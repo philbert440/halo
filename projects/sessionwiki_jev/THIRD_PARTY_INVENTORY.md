@@ -9,21 +9,22 @@ Complete inventory of external models, frameworks, replay/benchmark datasets, an
 | `Qwen/Qwen4-35B-A3B` | `849378c8db0d4537b7c6731738147378729d8920` | Full model (`bf16`) | `Apache-2.0` | Permissive | Base model & paired eval baseline |
 | `autotrust/JEV-35B` | `a5d0d580bb9324f0f4c07dcba5c5ca91e813e7c9` | Full model | `Apache-2.0` | Permissive | Upstream JEV27 264-slot schema reference & Suite A ref |
 | `philbert440/SessionWiki-JEV` | `efd4a84cb9331500bdc56f24491fa6739ba5658e` | Full model | `Apache-2.0` | Permissive | Own Track 2 v1 SFT base checkpoint (for lineage reconstruction) |
-| `whitecircle/halo` | `2edfc96f20515d17341b90bbee25ac3186076df2` | `competition` branch | `Apache-2.0` | Permissive | Upstream Halo post-training framework (`+197/-20` 8-file patch) |
+| `whitecircle/halo` | `2edfc96f20515d17341b90bbee25ac3186076df2` | `competition` branch | `Halo License` (`Apache-2.0` + Supplemental Terms) | Permissive + TaaS Terms | Upstream Halo post-training framework (`+197/-20` 8-file patch covered by Terms §6.2(a)) |
 | `openai/gsm8k` | `740312add88f781978c0658806c59bc2815b9866` | `main/train` (replay) & `main/test[:200]` | `MIT` | Permissive | 10% Stage 2.5 general replay & Suite C math eval |
 | `nvidia/HelpSteer2` | `990b2711a36180dd19d9c94b8627844866f8982a` | `train` (replay subsample) | `CC-BY-4.0` | Permissive (Attribution) | 10% Stage 2.5 general replay (`470` total replay mix) |
 | `HuggingFaceH4/ultrachat_200k` | `8049631c405ae6576f93f445c6b8166f76f5505a` | `train_sft` (replay subsample) | `MIT` | Permissive | 10% Stage 2.5 general replay |
+| `cais/mmlu` | `c30699e8356da336a370243923dbaf21066bb9fe` | `auxiliary_train` (`415` `mmlu_aux_onpolicy` rows in `onpolicy_general_replay.jsonl`) | `MIT` | Permissive | Rejected Stage 2.5 `s25_v3` ablation on-policy general replay only (not used in promoted `s25_v2_unified`) |
 | `google/IFEval` | `966cd89545d6b6acfd7638bc708b98261ca58e84` | `train[:200]` | `Apache-2.0` | Permissive | Suite C instruction-following check |
 | `TIGER-Lab/MMLU-Pro` | `b189ec765aa7ed75c8acfea42df31fdae71f97be` | `test[:200]` (`business`-only prefix) | `MIT` | Permissive | Suite C knowledge check (scope disclosed as `business`-only slice) |
 
-## 2. Non-Permissive / Source-Available Clarification
+## 2. Non-Permissive / Source-Available & License-Hygiene Clarification
 
-Prior draft prose grouped crawled OSS sources under "permissive" and copied `crawl_v2_oss.py` metadata tags (`Apache-2.0`) verbatim. Exact software/documentation audit across all projects establishes:
-- **`OpenTofu`:** `MPL-2.0` — **Weak Copyleft** (not permissive).
-- **`Grafana`:** `AGPL-3.0` core software (**Copyleft**) / docs (`CC-BY-SA-4.0` & `Apache-2.0`); `crawl_v2_oss.py` metadata tag stored `Apache-2.0`.
-- **`Redpanda`:** `BSL-1.1` core software (**Source-Available**, converts to `Apache-2.0` after 4 years — **not** an OSI permissive license) / docs (`Apache-2.0`); `crawl_v2_oss.py` metadata tag stored `Apache-2.0`.
-- **`CockroachDB`:** `CockroachDB Software License` (**Source-Available** core software; `CC-BY-4.0` documentation); `crawl_v2_oss.py` metadata tag stored `Apache-2.0`.
-- Only public documentation text (never upstream software binaries/source code) was grounded into synthetic clean-room training/evaluation workspaces.
+Prior draft prose grouped crawled OSS sources under "permissive" and copied initial `crawl_v2_oss.py` metadata tags (`Apache-2.0`) verbatim, and also mislabeled `whitecircle/halo` (`Halo License`, `Apache-2.0` modified by Supplemental Terms — TaaS revenue threshold, with Terms §6.2(a) covering our 8-file `halo/` patch). Exact software/documentation audit across all projects establishes:
+- **`OpenTofu`:** `MPL-2.0` software (**Weak Copyleft**, not permissive) / `CC-BY-4.0` & `MPL-2.0` docs.
+- **`Grafana`:** `AGPL-3.0` core software (**Copyleft**) / `CC-BY-SA-4.0` & `Apache-2.0` docs (legacy `crawl_v2_oss.py` metadata tag corrected).
+- **`Redpanda`:** Current core software uses the **`Redpanda Community Edition License`** (**Source-Available**; historically `BSL-1.1` converting to `Apache-2.0` after 4 years — **not** an OSI permissive license), and crawled documentation pages **reserve rights** (legacy `crawl_v2_oss.py` `Apache-2.0` tag corrected).
+- **`CockroachDB`:** `CockroachDB Software License` (**Source-Available** core software; `CC-BY-4.0` documentation); legacy `crawl_v2_oss.py` metadata tag stored `Apache-2.0`.
+- **Metadata-only released `oss_docs_train_v2.jsonl`:** No upstream software binaries/source code were ever used, and in `philbert440/sessionwiki-jev-v2-train`, `oss_docs_train_v2.jsonl` stores **metadata-only provenance records** across all `216` rows (verbatim `markdown` snapshots stripped for license hygiene and Hub commit history squashed; only derived clean-room synthetic workspaces enter `sft_v2_rows.jsonl` and `baked_s25_v2_compat_16k`).
 
 ## 3. Complete Crawled & Cached OSS Documentation Project Inventory
 
@@ -43,14 +44,14 @@ Prior draft prose grouped crawled OSS sources under "permissive" and copied `cra
 | `Envoy` | `train` (`oss_docs_train_v2`) | 5 docs | `https://www.envoyproxy.io/docs/` | Apache-2.0 | Permissive |
 | `FastAPI` | `train` (`oss_docs_train_v2`) | 6 docs | `https://fastapi.tiangolo.com/reference/dependencies` | MIT | Permissive |
 | `Go` | `train` (`oss_docs_train_v2`) | 5 docs | `https://go.dev/doc/` | BSD-3-Clause | Permissive |
-| `Grafana` | `train` (`oss_docs_train_v2`) | 5 docs | `https://grafana.com/docs/grafana/` | AGPL-3.0 (software) / CC-BY-SA-4.0 & Apache-2.0 (docs) [tag: Apache-2.0] | Copyleft (software) |
+| `Grafana` | `train` (`oss_docs_train_v2`) | 5 docs | `https://grafana.com/docs/grafana/` | AGPL-3.0 (software) / CC-BY-SA-4.0 & Apache-2.0 (docs; tag updated) | Copyleft (software); verbatim docs omitted |
 | `Helm` | `train` (`oss_docs_train_v2`) | 5 docs | `https://helm.sh/docs/` | Apache-2.0 | Permissive |
 | `Iceberg` | `train` (`oss_docs_train_v2`) | 5 docs | `https://iceberg.apache.org/docs/` | Apache-2.0 | Permissive |
 | `Kubernetes` | `train` (`oss_docs_train_v2`) | 5 docs | `https://kubernetes.io/docs/concepts` | Apache-2.0 | Permissive |
 | `Milvus` | `train` (`oss_docs_train_v2`) | 5 docs | `https://milvus.io/docs/` | Apache-2.0 | Permissive |
 | `NATS` | `train` (`oss_docs_train_v2`) | 5 docs | `https://docs.nats.io/` | Apache-2.0 | Permissive |
 | `Next.js` | `train` (`oss_docs_train_v2`) | 5 docs | `https://nextjs.org/docs/` | MIT | Permissive |
-| `OpenTofu` | `train` (`oss_docs_train_v2`) | 5 docs | `https://opentofu.org/docs/` | MPL-2.0 (software) / CC-BY-4.0 & MPL-2.0 (docs) | Weak Copyleft |
+| `OpenTofu` | `train` (`oss_docs_train_v2`) | 5 docs | `https://opentofu.org/docs/` | MPL-2.0 (software) / CC-BY-4.0 & MPL-2.0 (docs; tag updated) | Weak Copyleft; verbatim docs omitted |
 | `PEFT` | `train` (`oss_docs_train_v2`) | 0 docs kept in v2 crawl | `https://huggingface.co/docs/peft/` | Apache-2.0 | Permissive |
 | `PostgreSQL` | `train` (`oss_docs_train_v2`) | 5 docs | `https://www.postgresql.org/docs/` | PostgreSQL | Permissive |
 | `Prefect` | `train` (`oss_docs_train_v2`) | 5 docs | `https://docs.prefect.io/` | Apache-2.0 | Permissive |
@@ -60,7 +61,7 @@ Prior draft prose grouped crawled OSS sources under "permissive" and copied `cra
 | `Pytest` | `train` (`oss_docs_train_v2`) | 5 docs | `https://docs.pytest.org/en/stable/how-to/parametrize.html` | MIT | Permissive |
 | `Qdrant` | `train` (`oss_docs_train_v2`) | 5 docs | `https://qdrant.tech/documentation/` | Apache-2.0 | Permissive |
 | `Ray` | `train` (`oss_docs_train_v2`) | 5 docs | `https://docs.ray.io/en/latest/ray-core/walkthrough.html` | Apache-2.0 | Permissive |
-| `Redpanda` | `train` (`oss_docs_train_v2`) | 5 docs | `https://docs.redpanda.com/` | BSL-1.1 (software engine) / Apache-2.0 (docs) [tag: Apache-2.0] | Source-Available (BSL-1.1; NOT permissive) |
+| `Redpanda` | `train` (`oss_docs_train_v2`) | 5 docs | `https://docs.redpanda.com/` | Redpanda Community Edition License (current core; historically BSL-1.1); docs all rights reserved (tag updated) | Source-Available (NOT permissive); verbatim docs omitted |
 | `Ruff` | `train` (`oss_docs_train_v2`) | 5 docs | `https://docs.astral.sh/ruff/linter` | MIT | Permissive |
 | `SQLAlchemy` | `train` (`oss_docs_train_v2`) | 5 docs | `http://docs.sqlalchemy.org/en/latest/orm/extensions/asyncio.html` | MIT | Permissive |
 | `Spark` | `train` (`oss_docs_train_v2`) | 5 docs | `https://spark.apache.org/docs/` | Apache-2.0 | Permissive |

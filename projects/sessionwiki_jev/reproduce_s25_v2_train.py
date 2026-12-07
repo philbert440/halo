@@ -21,6 +21,7 @@ import hashlib
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -225,6 +226,8 @@ def _run_s25_calibration(
     out_dir: Path,
 ) -> dict[str, Any]:
     """Load merged bf16 checkpoint with Halo loader (`trust_remote_code=False`) and fit Stage 2.5 calibration."""
+    os.environ.setdefault("HALO_FLA_L2NORM_FIXED_NB", "1")
+    os.environ.setdefault("PYTORCH_CUDA_ALLOC_CONF", "expandable_segments:True")
     import torch
     import halo  # noqa: F401
     from halo.distributed.parallelism_config import ParallelismConfig
@@ -379,6 +382,8 @@ def run_reproduction(args: argparse.Namespace) -> dict[str, Any]:
     from huggingface_hub import HfApi, snapshot_download
 
     t0 = time.perf_counter()
+    os.environ.setdefault("HALO_FLA_L2NORM_FIXED_NB", "1")
+    os.environ.setdefault("PYTORCH_CUDA_ALLOC_CONF", "expandable_segments:True")
     repo_root = _repo_root()
     recipe_path = args.recipe if args.recipe.is_absolute() else (repo_root / args.recipe)
     assert recipe_path.is_file(), f"Missing recipe YAML: {recipe_path}"
@@ -616,7 +621,7 @@ def _build_arg_parser() -> argparse.ArgumentParser:
     p.add_argument("--seed", type=int, default=42)
     p.add_argument("--max-steps", type=int, default=112)
     p.add_argument("--grad-accum", type=int, default=10)
-    p.add_argument("--learning-rate", type=float, default=3.0e-5)
+    p.add_argument("--learning-rate", "--lr", dest="learning_rate", type=float, default=3.0e-5)
     p.add_argument("--skip-merge", action="store_true")
     p.add_argument("--fit-calibration", dest="fit_calibration", action="store_true", default=True)
     p.add_argument("--skip-calibration", dest="fit_calibration", action="store_false")
@@ -663,6 +668,23 @@ def run_self_test() -> dict[str, Any]:
     assert parser.parse_args(["--fit-calibration"]).fit_calibration is True
     assert parser.parse_args(["--skip-calibration"]).fit_calibration is False
     assert parser.parse_args(["--calibrate-only-model", "philbert440/SessionWiki-JEV-v2"]).calibrate_only_model == "philbert440/SessionWiki-JEV-v2"
+
+    manifest = yaml.safe_load((repo_root / "competition/submission.yaml").read_text(encoding="utf-8"))
+    tokens = shlex.split(str(manifest["finetune"]["command"]))
+    idx = 0
+    while idx < len(tokens) and "=" in tokens[idx] and not tokens[idx].startswith("-"):
+        idx += 1
+    assert tokens[idx : idx + 3] == ["python3", "-m", "projects.sessionwiki_jev.reproduce_s25_v2_train"], (
+        f"Unexpected finetune.command prefix: {tokens[: idx + 3]}"
+    )
+    parsed = parser.parse_args(tokens[idx + 3 :])
+    assert abs(float(parsed.learning_rate) - 3.0e-5) < 1e-12
+    assert parsed.max_steps == 112
+    assert parsed.grad_accum == 10
+    assert parsed.seed == 42
+    assert parsed.fit_calibration is True
+    assert parsed.v1_base_model == "philbert440/SessionWiki-JEV"
+    assert parsed.train_dataset == "philbert440/sessionwiki-jev-v2-train"
 
     # Exercise Stage 2.5 calibration path deterministically on CPU when torch is installed (zero halo import)
     cal_fixture_info: Any = "skipped_no_torch"
@@ -724,6 +746,7 @@ def run_self_test() -> dict[str, Any]:
         "recipe": str(DEFAULT_RECIPE),
         "default_out_dir": str(DEFAULT_OUT_DIR),
         "fit_calibration_default": True,
+        "manifest_finetune_command_parsed": True,
         "cpu_cal_fixture_mode": cal_fixture_info,
         "cli_preview": cmd,
     }

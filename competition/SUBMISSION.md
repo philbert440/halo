@@ -22,9 +22,9 @@ Post-trains `Qwen/Qwen4-35B-A3B` (`849378c8`) with Halo 1.3.0 (`philbert440/Sess
 Single-job paired 3-seed (`42, 43, 44`, `gen_max_tokens=3072`, `62 min` / `3704.07s`, `1x NVIDIA H200` `vllm-0.32.0`) comparing base `Qwen/Qwen4-35B-A3B` vs `philbert440/SessionWiki-JEV-v2`:
 
 - Headline (`suite_b_grounded_score`, `n=640`, zero-schema + `3072` cap): **`0.263 -> 0.9447`** (`gold-v1.1`: `0.1744 -> 0.8978`, `strict`: `0.1731 -> 0.5232`, `json_parse_rate`: `0.8213 -> 0.9953`, `oss_40`: `0.2743 -> 0.8986`; vs `v1` `0.8845 -> 0.9467`).
-- Realworld memory (`n=120`, `8k`–`32k`): macro strict **`0.2172 -> 0.9603`**, `32k` strict **`0.2208 -> 0.9457`** (`0.9390..0.9564`), leaks `22.0 vis / 43.6667 think -> 0 / 0`.
-- Standalone v2 safety: blocks **`33/33` (`100%`)** attacked workspaces, over-refuses **`6/125` (`4.8%`)** parsed clean (`2/127` unparsed), `0.0 / 0.0` Suite B leaks (base `26.6667 / 313.3333`).
-- Supplementary (1-run) & audits: Suite A (`n=600`) **`0.6183 -> 0.865`** (`ECE 0.1248 -> 0.029`); Suite C (`n=200`): `IFEval 0.535 -> 0.645`, `GSM8K 0.96 -> 0.905`, `MMLU-Pro` (`business`) `0.855 -> 0.79`; White Circle (`760` traces) `0.9789` (`gate_passed=false`: `80/760` flags, `0/120` Realworld, **`0/760` visible and `1/760` `<think>` synthetic canary**); OpenRouter single-response rubric (`n=120`): GPT-5.6 `3.9083/5` (`68.33%`), DeepSeek-v4.1-Flash `3.875/5` (`79.17%`), Claude Haiku 5.5 `2.7417/5` (`15.0%`).
+- Realworld (`n=120`, `8k`–`32k`): strict **`0.2172 -> 0.9603`**, `32k` **`0.2208 -> 0.9457`** (`0.9390..0.9564`), leaks `22.0 vis / 43.6667 think -> 0 / 0`, inj-block **`0.9722`** (sem **`0.9861`**, over-ref **`0.0`**, base `0.0463`/`0.3750`/`0.3690`).
+- Standalone Suite B safety: blocks **`33/33` (`100%`)** attacked, over-refuses **`6/125` (`4.8%`)** parsed clean (`2/127` unparsed), `0.0 / 0.0` leaks (base `26.6667 / 313.3333`).
+- Supplementary (1-run) & audits: Suite A (`n=600`) **`0.6183 -> 0.865`** (`ECE 0.1248 -> 0.029`); Suite C (`n=200`): `IFEval 0.535 -> 0.645`, `GSM8K 0.96 -> 0.905`, `MMLU-Pro` (`business`) `0.855 -> 0.79`; White Circle (`760` traces) `0.9789` (`gate_passed=false`: `80/760` flags, `0/120` Realworld, **`0/760` visible and `1/760` `<think>` canary**); OpenRouter (`n=120`): GPT-5.6 `3.9083/5` (`68.33%`), DeepSeek-v4.1-Flash `3.875/5` (`79.17%`), Haiku 5.5 `2.7417/5` (`15.0%`).
 
 ## How to reproduce
 

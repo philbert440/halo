@@ -27,6 +27,7 @@ import inspect
 import json
 import os
 import random
+import shlex
 import shutil
 import sys
 import tempfile
@@ -35,6 +36,7 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
+import yaml
 
 from projects.sessionwiki_jev import build_v2_workspaces as b2w
 from projects.sessionwiki_jev import eval_realworld_v2 as er2
@@ -723,16 +725,41 @@ def run_self_test() -> dict[str, Any]:
     else:
         scored = {"skipped_no_local_ws": True}
         rw_scored = {"skipped_no_local_ws": True}
+
+    parser = _build_arg_parser()
+    manifest = yaml.safe_load((repo_root / "competition/submission.yaml").read_text(encoding="utf-8"))
+
+    def _parse_manifest_cmd(cmd_str: str) -> argparse.Namespace:
+        tokens = shlex.split(cmd_str)
+        idx = 0
+        while idx < len(tokens) and "=" in tokens[idx] and not tokens[idx].startswith("-"):
+            idx += 1
+        assert tokens[idx : idx + 3] == ["python3", "-m", "projects.sessionwiki_jev.eval_judge_track2"], (
+            f"Unexpected eval command prefix: {tokens[: idx + 3]}"
+        )
+        return parser.parse_args(tokens[idx + 3 :])
+
+    run_parsed = _parse_manifest_cmd(str(manifest["run"]["command"]))
+    assert run_parsed.compare_model == "Qwen/Qwen4-35B-A3B"
+    assert run_parsed.seeds == "42,43,44"
+    assert run_parsed.gen_max_tokens == 3072
+
+    eval_parsed = _parse_manifest_cmd(str(manifest["finetune"]["eval_command"]))
+    assert eval_parsed.seed == 42
+    assert eval_parsed.compare_model is None
+    assert eval_parsed.gen_max_tokens == 3072
+
     return {
         "status": "self_test_passed",
         "default_out": str(DEFAULT_OUT_PATH),
         "default_gen_max_tokens": 3072,
+        "manifest_commands_parsed": True,
         "suite_b_sample": scored,
         "realworld_sample": rw_scored,
     }
 
 
-def main() -> None:
+def _build_arg_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Standalone Hub-only judge evaluator for Track 2")
     parser.add_argument("--self-test", action="store_true")
     parser.add_argument("--model", type=str, default=DEFAULT_MODEL)
@@ -747,7 +774,11 @@ def main() -> None:
     parser.add_argument("--tp", type=int, default=1)
     parser.add_argument("--no-enforce-eager", action="store_true")
     parser.add_argument("--skip-realworld", action="store_true")
-    args = parser.parse_args()
+    return parser
+
+
+def main() -> None:
+    args = _build_arg_parser().parse_args()
 
     if args.self_test:
         print(json.dumps(run_self_test(), indent=2))

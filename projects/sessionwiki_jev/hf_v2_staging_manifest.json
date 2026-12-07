@@ -2,7 +2,7 @@
   "model": {
     "repo_id": "philbert440/SessionWiki-JEV-v2",
     "private": true,
-    "commit_oid": "2580e9c65c77e052c5f5a9e612694d432fa06d3a",
+    "commit_oid": "d6ffd90d3bc696231b8f6ec5e9ae05cb146c79ff",
     "file_count": 53,
     "model_type": "qwen4_moe",
     "verbalizer_sha256": "2a5d8ab7fa5c4395c1c40b8d46dc5edd698322e3205b8eadc9631cef42e29b07",
@@ -19,7 +19,7 @@
   "datasets": {
     "philbert440/sessionwiki-jev-v2-eval": {
       "private": true,
-      "commit_oid": "a0d07e8d91492988ad41786a69565ac48b7f7233",
+      "commit_oid": "baeee2f974740cd0374ef750bc7c93a3b4197517",
       "files": [
         ".gitattributes",
         "README.md",
@@ -49,7 +49,7 @@
     },
     "philbert440/sessionwiki-jev-v2-train": {
       "private": true,
-      "commit_oid": "20a18423e8e55d984ccbffc2f4a5542edf1dc32c",
+      "commit_oid": "6d24f0bc9169767c03dfa8009bc1b574b3bbd27d",
       "files": [
         ".gitattributes",
         "README.md",
@@ -120,7 +120,7 @@
     },
     "philbert440/sessionwiki-jev-v2-trajectories": {
       "private": true,
-      "commit_oid": "f405b2f5355684a2e123a3fca98e27f019e24ac3",
+      "commit_oid": "5a2f2d348b66e94f278e4e31449802567e655395",
       "files": [
         ".gitattributes",
         "README.md",
@@ -132,6 +132,6 @@
   "space": {
     "repo_id": "philbert440/halo-sessionwiki-jev",
     "private": true,
-    "commit_oid": "5be03041053d6841b7f3f896a929824a22d15c44"
+    "commit_oid": "fb23462150126bbdeff3e4d3a512f5b621a5e82a"
   }
 }
