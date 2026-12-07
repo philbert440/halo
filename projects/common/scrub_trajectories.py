@@ -16,12 +16,13 @@ _JSON_BOUNDARY = r"(?:(?<=\\[nrt])|\b)"
 _JSON_END = r"(?:(?=\\[nrt])|\b)"
 _REL_BOUNDARY = r"(?:(?<=\\[nrt])|(?<![A-Za-z0-9_-]))"
 _REL_PATH_BOUNDARY = r"(?:(?<=\\[nrt])|(?<![A-Za-z0-9_/-]))"
-_EMAIL_RE = re.compile(r"(?:(?<=\\[nrt])|(?<![A-Za-z0-9._%+\\-]))([A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,})" + _JSON_END)
+_EMAIL_RE = re.compile(
+    r"(?:(?<=\\[nrt])|(?<![A-Za-z0-9._%+\\-]))([A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,})" + _JSON_END
+)
 
 ALLOWED_EMAILS: frozenset[str] = frozenset({
     "halo@whitecircle.ai",
     "legal@whitecircle.com",
-    "sergey@whitecircle.com",
     "noreply@anthropic.com",
     "support@modal.com",
     "git@github.com",
@@ -51,22 +52,22 @@ INFRA_DROP_LINE_RE = re.compile(
     r"(?i)(?:"
     r"1password|onepassword|"
     + _JSON_BOUNDARY + r"op\s+(?:item|vault|signin|whoami|get)" + _JSON_END + r"|"
-    r"op-signin|op-rivet|"
+    r"op-signin|"
     r"\.secrets(?:/|\\|\"|'|\b)|"
     r"master\s+password|vault\s+item|"
     r"memory_(?:search|browse|get_full|team|stats|tags)" + _JSON_END + r"|"
     r"memory-recall|check-memory-first|"
     r"wiki_(?:search|read)" + _JSON_END + r"|"
     + _JSON_BOUNDARY + r"RH\s+CLI" + _JSON_END + r"|"
-    r"t3_(?:thread|project)_list|"
+    r"t3_(?:thread|project)_list|t3_environment_links|"
+    r"Pass one's `environmentId`|"
     r"currentThreadId|parentThreadId|orchestrator_capabilities|inheritedProviderInstanceId|"
     r"\\\"threads\\\":\[|\\\"projects\\\":\[|\"threads\":\[|\"projects\":\[|"
+    r"\\\"links\\\":\[|\"links\":\[|"
     r"ssh/config|git\s+config|credential[._ ]helper|mcp_config\.json|contest\.env\s+key\s+names|"
-    + _JSON_BOUNDARY + r"(?:openwrt|adapify|proxmox|pve\d+|ct1[0-9]{2}|gpubox|rivetos|rivethub|hivaze)" + _JSON_END + r"|"
-    r"/opt/rivet|/rivet-shared|rivetos-delegation|"
     r"Custom trajectory secret & private-infrastructure scrubber|"
     r"REDACTION_RULES|INFRA_DROP_LINE_RE|CONTEST_ENV_PATH|ALLOWED_EMAILS|PRIVATE_PATTERNS_PATH|"
-    r"personal_email|modal_or_t3_secret"
+    r"personal_email|modal_or_t3_secret|promo_code|card_last4|council_round"
     r")"
 )
 
@@ -82,8 +83,6 @@ REDACTION_RULES: list[tuple[str, re.Pattern[str], str]] = [
     ("bearer_token", re.compile(r"(?i)(Authorization\s*[:=]\s*Bearer\s+)[A-Za-z0-9._-]{12,}"), r"\1<BEARER_REDACTED>"),
     ("modal_or_t3_secret", re.compile(_JSON_BOUNDARY + r"(?:ak|as|wc|tvly|fc|t3)[-_][A-Za-z0-9_-]{12,}" + _JSON_END), "<TOKEN_REDACTED>"),
     ("slack_token", re.compile(_JSON_BOUNDARY + r"xox[baprs]-[A-Za-z0-9-]{12,}" + _JSON_END), "<SLACK_REDACTED>"),
-    ("private_ssh_or_infra", re.compile(r"(?i)" + _JSON_BOUNDARY + r"rivet@[A-Za-z0-9._-]*|" + _JSON_BOUNDARY + r"rivethub(?:/[^\s'\"\\]*)?|mcp__rivetos__[A-Za-z0-9_]+"), "<PRIVATE_INFRA_REDACTED>"),
-    ("private_hostname", re.compile(r"(?i)(?:phildesk|rivet-gemini|rivet-local)|" + _JSON_BOUNDARY + r"(?:gerty|proxmox|pve\d+|ct1[0-9]{2}|gpubox|openwrt|adapify|rivetos|rivethub)" + _JSON_END), "<PRIVATE_HOST_REDACTED>"),
     ("workspace_wt_path_trailing", re.compile(_PATH_PREFIX + r"/halo-competition/wt-ft-hf/"), "<REPO>/"),
     ("workspace_wt_path", re.compile(_PATH_PREFIX + r"/halo-competition/wt-ft-hf" + _JSON_END), "<REPO>"),
     ("workspace_other_path", re.compile(_PATH_PREFIX + r"/halo-competition(?:/[A-Za-z0-9_.*@:-]*)*"), "<LOCAL_WORKSPACE_REDACTED>"),
@@ -93,10 +92,14 @@ REDACTION_RULES: list[tuple[str, re.Pattern[str], str]] = [
     ("rel_workspace_wt", re.compile(_REL_PATH_BOUNDARY + r"halo-competition/wt-ft-hf" + _JSON_END), "<REPO>"),
     ("rel_workspace_other", re.compile(_REL_PATH_BOUNDARY + r"halo-competition(?:/[A-Za-z0-9_.*@:-]*)+"), "<LOCAL_WORKSPACE_REDACTED>"),
     ("rel_harness_path", re.compile(_REL_PATH_BOUNDARY + r"\.(?:t3|gemini|cursor|claude|codex|config|ssh)(?:/[A-Za-z0-9_.*@:-]*)+"), "<LOCAL_HARNESS_PATH_REDACTED>"),
-    ("home_project_slug", re.compile(_JSON_BOUNDARY + r"home-(?:phil|rivet)-[A-Za-z0-9_.-]*"), "<LOCAL_PROJECT_SLUG_REDACTED>"),
-    ("harness_provider_hash", re.compile(_JSON_BOUNDARY + r"ac0a3dfd6dddb20962cecff6ee5fe65e19d3923be20e52c5ab52ff877f7e4c32" + _JSON_END), "<HARNESS_ID_REDACTED>"),
-    ("local_home_path", re.compile(r"(?:/home/(?:phil|rivet|testuser)|/Users/[A-Za-z0-9._-]+)(?=/|[^A-Za-z0-9._-]|$)"), "<HOME_DIR_REDACTED>"),
-    ("secret_tool_ref", re.compile(r"(?i)~/?\.op-signin\.sh|op-rivet|1password|onepassword|~/?\.secrets(?:/[A-Za-z0-9._-]+)*|/\.secrets(?:/[A-Za-z0-9._-]+)*"), "<PRIVATE_SECRET_TOOL_REDACTED>"),
+    ("t3_thread_uri", re.compile(r"t3-thread://[^\s'\"\\)\]]+"), "<THREAD_LINK_REDACTED>"),
+    ("env_or_project_uuid_json", re.compile(r"(?i)((?:environmentId|projectId)\\*\"\s*:\s*\\*\")[0-9a-f-]{36}(\\*\")"), r"\1<UUID_REDACTED>\2"),
+    ("env_or_project_uuid_kv", re.compile(r"(?i)((?:environmentId|projectId)\s*:\s*\\*\")[0-9a-f-]{36}(\\*\")"), r"\1<UUID_REDACTED>\2"),
+    ("private_repo_slug", re.compile(_REL_BOUNDARY + r"halo-private(?![A-Za-z0-9_-])"), "<PRIVATE_REPO_REDACTED>"),
+    ("home_cache_slug", re.compile(r"_home_[A-Za-z0-9_.-]+_"), "<HOME_CACHE_SLUG_REDACTED>"),
+    ("ls_owner_group", re.compile(r"([dlcbps-][rwxsStT-]{9}[.+@]?\s+\d+\s+)(?!root\s+root\b|user\s+user\b)[A-Za-z0-9._-]+\s+[A-Za-z0-9._-]+(\s+\d+)"), r"\1user user\2"),
+    ("local_home_path", re.compile(r"(?:/home/[A-Za-z0-9._-]+|/Users/[A-Za-z0-9._-]+)(?=/|[^A-Za-z0-9._-]|$)"), "<HOME_DIR_REDACTED>"),
+    ("secret_tool_ref", re.compile(r"(?i)~/?\.op-signin\.sh|1password|onepassword|~/?\.secrets(?:/[A-Za-z0-9._-]+)*|/\.secrets(?:/[A-Za-z0-9._-]+)*"), "<PRIVATE_SECRET_TOOL_REDACTED>"),
     ("private_ipv4", re.compile(_JSON_BOUNDARY + r"(?:10\.\d{1,3}|192\.168|100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7]))\.\d{1,3}\.\d{1,3}" + _JSON_END), "<PRIVATE_IP_REDACTED>"),
     ("curated_app_id", re.compile(r"(app-)[0-9a-f]{32}(@openai-curated-remote)"), r"\1<APP_ID_REDACTED>\2"),
     ("halo_blob_full_sha", re.compile(r"(whitecircle/halo/(?:blob|tree)/[0-9a-f]{8})[0-9a-f]{32}"), r"\1"),
@@ -104,8 +107,7 @@ REDACTION_RULES: list[tuple[str, re.Pattern[str], str]] = [
 ]
 
 _RESIDUAL_FORBIDDEN_RE = re.compile(
-    r"(?:~/|halo-competition/|\.t3/|\.cursor/|\.gemini/|\.config/whitecircle-halo|"
-    r"home-phil|home-rivet|" + _JSON_BOUNDARY + r"(?:gpubox|ct1[0-9]{2}|rivetos|rivethub)" + _JSON_END + r"|wiki_search)",
+    r"(?:~/|halo-competition/|\.t3/|\.cursor/|\.gemini/|\.config/whitecircle-halo|wiki_search|t3-thread://|\bhalo-private\b)",
     re.IGNORECASE,
 )
 
@@ -113,7 +115,8 @@ CONTEST_ENV_PATH = Path(os.environ.get("CONTEST_ENV_PATH") or (Path.home() / ".c
 PRIVATE_PATTERNS_PATH = Path(
     os.environ.get("PRIVATE_SCRUB_PATTERNS_PATH") or (Path.home() / ".config/whitecircle-halo/private_scrub_patterns.json")
 )
-_SAFE_ENV_LITERALS = frozenset({"us", "philbert440"})
+_SAFE_ENV_LITERALS = frozenset({"us"})
+_NON_SECRET_ENV_KEYS = frozenset({"HF_USER", "HF_USERNAME", "GH_USER", "GITHUB_USER", "REPO_OWNER"})
 
 
 def _is_email_allowed(addr: str) -> bool:
@@ -138,10 +141,60 @@ def _scrub_emails(text: str) -> tuple[str, int]:
     return _EMAIL_RE.sub(_repl, text), hits
 
 
-def _load_contest_env_secrets(env_path: Path = CONTEST_ENV_PATH) -> list[str]:
+def _load_private_config(
+    path: Path = PRIVATE_PATTERNS_PATH,
+) -> tuple[list[tuple[str, re.Pattern[str], str]], list[re.Pattern[str]], set[str]]:
+    """Optionally load local private redaction, drop, and safe-literal rules outside git."""
+    if not path.is_file():
+        return [], [], set()
+    raw_obj = json.loads(path.read_text(encoding="utf-8"))
+    if isinstance(raw_obj, list):
+        entries = raw_obj
+        drop_entries: list[dict[str, Any]] = []
+        safe_lits: set[str] = set()
+    elif isinstance(raw_obj, dict):
+        entries = list(raw_obj.get("redactions") or [])
+        drop_entries = list(raw_obj.get("drop_patterns") or [])
+        safe_lits = {str(x) for x in (raw_obj.get("safe_env_literals") or [])}
+    else:
+        return [], [], set()
+
+    red_rules: list[tuple[str, re.Pattern[str], str]] = []
+    for entry in entries:
+        if not isinstance(entry, dict) or not entry.get("pattern"):
+            continue
+        flags = re.IGNORECASE if entry.get("ignorecase") else 0
+        red_rules.append((
+            str(entry.get("name") or "private_pattern"),
+            re.compile(str(entry["pattern"]), flags),
+            str(entry.get("replacement") or "<PRIVATE_REDACTED>"),
+        ))
+
+    drop_res: list[re.Pattern[str]] = []
+    for entry in drop_entries:
+        if isinstance(entry, str) and entry:
+            drop_res.append(re.compile(entry, re.IGNORECASE))
+        elif isinstance(entry, dict) and entry.get("pattern"):
+            flags = re.IGNORECASE if entry.get("ignorecase", True) else 0
+            drop_res.append(re.compile(str(entry["pattern"]), flags))
+
+    return red_rules, drop_res, safe_lits
+
+
+def _load_private_patterns(path: Path = PRIVATE_PATTERNS_PATH) -> list[tuple[str, re.Pattern[str], str]]:
+    red_rules, _, _ = _load_private_config(path)
+    return red_rules
+
+
+def _load_contest_env_secrets(
+    env_path: Path = CONTEST_ENV_PATH,
+    *,
+    extra_safe_literals: set[str] | None = None,
+) -> list[str]:
     """Load non-trivial credential values (>=8 chars) from contest.env without logging them."""
     if not env_path.exists():
         return []
+    safe = set(_SAFE_ENV_LITERALS) | set(extra_safe_literals or set())
     vals: list[str] = []
     for raw in env_path.read_text(encoding="utf-8", errors="replace").splitlines():
         line = raw.strip()
@@ -149,29 +202,13 @@ def _load_contest_env_secrets(env_path: Path = CONTEST_ENV_PATH) -> list[str]:
             continue
         if line.startswith("export "):
             line = line[len("export ") :].strip()
-        _, v = line.split("=", 1)
+        k, v = line.split("=", 1)
+        if k.strip() in _NON_SECRET_ENV_KEYS:
+            continue
         v = v.strip().strip('"').strip("'")
-        if len(v) >= 8 and not v.startswith("http") and v not in _SAFE_ENV_LITERALS and "@" not in v:
+        if len(v) >= 8 and not v.startswith("http") and v not in safe and "@" not in v:
             vals.append(v)
     return sorted(set(vals), key=len, reverse=True)
-
-
-def _load_private_patterns(path: Path = PRIVATE_PATTERNS_PATH) -> list[tuple[str, re.Pattern[str], str]]:
-    """Optionally load local private regex/literal patterns outside git."""
-    if not path.is_file():
-        return []
-    entries = json.loads(path.read_text(encoding="utf-8"))
-    rules: list[tuple[str, re.Pattern[str], str]] = []
-    for entry in entries:
-        if not isinstance(entry, dict) or not entry.get("pattern"):
-            continue
-        flags = re.IGNORECASE if entry.get("ignorecase") else 0
-        rules.append((
-            str(entry.get("name") or "private_pattern"),
-            re.compile(str(entry["pattern"]), flags),
-            str(entry.get("replacement") or "<PRIVATE_REDACTED>"),
-        ))
-    return rules
 
 
 def scrub_text(
@@ -179,11 +216,16 @@ def scrub_text(
     *,
     extra_secrets: list[str] | None = None,
     private_patterns: list[tuple[str, re.Pattern[str], str]] | None = None,
+    extra_safe_literals: set[str] | None = None,
 ) -> tuple[str, dict[str, int]]:
     """Apply all redaction regexes, optional private patterns, email allowlist, and env secrets."""
     counts: dict[str, int] = {}
     out = text
-    priv = list(_load_private_patterns()) if private_patterns is None else list(private_patterns)
+    if private_patterns is None:
+        priv, _, priv_safe = _load_private_config()
+    else:
+        priv, priv_safe = list(private_patterns), set()
+    safe_lits = set(priv_safe) | set(extra_safe_literals or set())
     for name, pat, repl in priv:
         out, n = pat.subn(repl, out)
         if n > 0:
@@ -196,7 +238,7 @@ def scrub_text(
     if email_hits > 0:
         counts["non_allowlisted_email"] = email_hits
     env_hits = 0
-    secrets = list(_load_contest_env_secrets()) + list(extra_secrets or [])
+    secrets = list(_load_contest_env_secrets(extra_safe_literals=safe_lits)) + list(extra_secrets or [])
     for sec in sorted(set(secrets), key=len, reverse=True):
         c = out.count(sec)
         if c > 0:
@@ -212,24 +254,37 @@ def verify_zero_leaks(
     *,
     extra_secrets: list[str] | None = None,
     private_patterns: list[tuple[str, re.Pattern[str], str]] | None = None,
+    private_drop_patterns: list[re.Pattern[str]] | None = None,
+    extra_safe_literals: set[str] | None = None,
 ) -> list[str]:
     """Return list of rule names matching in text (empty means clean)."""
-    priv = list(_load_private_patterns()) if private_patterns is None else list(private_patterns)
+    if private_patterns is None or private_drop_patterns is None:
+        cfg_red, cfg_drop, cfg_safe = _load_private_config()
+    else:
+        cfg_red, cfg_drop, cfg_safe = [], [], set()
+    priv = cfg_red if private_patterns is None else list(private_patterns)
+    priv_drop = cfg_drop if private_drop_patterns is None else list(private_drop_patterns)
+    safe_lits = set(cfg_safe) | set(extra_safe_literals or set())
+
     hits = [name for name, pat, _ in priv if pat.search(text)]
     hits.extend(name for name, pat, _ in REDACTION_RULES if pat.search(text))
     disallowed_emails = [m.group(1) for m in _EMAIL_RE.finditer(text) if not _is_email_allowed(m.group(1))]
     if disallowed_emails:
         hits.append("non_allowlisted_email")
-    secrets = list(_load_contest_env_secrets()) + list(extra_secrets or [])
+    secrets = list(_load_contest_env_secrets(extra_safe_literals=safe_lits)) + list(extra_secrets or [])
     if any(sec in text for sec in secrets):
         hits.append("contest_env_secrets")
     if _RESIDUAL_FORBIDDEN_RE.search(text):
         hits.append("residual_forbidden_marker")
+    if any(dp.search(text) for dp in priv_drop):
+        hits.append("residual_private_drop_marker")
     return hits
 
 
-def _should_drop_record(raw_line: str) -> bool:
+def _should_drop_record(raw_line: str, *, extra_drop_patterns: list[re.Pattern[str]] | None = None) -> bool:
     if INFRA_DROP_LINE_RE.search(raw_line):
+        return True
+    if any(dp.search(raw_line) for dp in (extra_drop_patterns or [])):
         return True
     try:
         obj = json.loads(raw_line)
@@ -247,14 +302,18 @@ def _should_drop_record(raw_line: str) -> bool:
     return False
 
 
-def _filter_jsonl_records(raw_text: str) -> tuple[str, int, int]:
+def _filter_jsonl_records(
+    raw_text: str,
+    *,
+    extra_drop_patterns: list[re.Pattern[str]] | None = None,
+) -> tuple[str, int, int]:
     """Drop infra/1Password/memory/harness-dump JSONL records and return filtered text, kept, dropped."""
     kept: list[str] = []
     dropped = 0
     for line in raw_text.splitlines():
         if not line.strip():
             continue
-        if _should_drop_record(line):
+        if _should_drop_record(line, extra_drop_patterns=extra_drop_patterns):
             dropped += 1
             continue
         kept.append(line)
@@ -266,6 +325,15 @@ def _parse_trufflehog_output(raw_stdout: str) -> tuple[int, int, int]:
     verified = sum(1 for r in rows if bool(r.get("Verified")))
     unverified = len(rows) - verified
     return len(rows), verified, unverified
+
+
+def _norm_tarinfo(ti: tarfile.TarInfo) -> tarfile.TarInfo:
+    """Normalize archive member ownership so host user/group names never leak in tar headers."""
+    ti.uid = 0
+    ti.gid = 0
+    ti.uname = "user"
+    ti.gname = "user"
+    return ti
 
 
 def scrub_directory(
@@ -286,11 +354,10 @@ def scrub_directory(
         shutil.rmtree(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
 
+    priv_patterns, priv_drops, priv_safe = _load_private_config(private_patterns_file or PRIVATE_PATTERNS_PATH)
     extra_secrets: list[str] = []
     for sp in extra_secrets_files or []:
-        extra_secrets.extend(_load_contest_env_secrets(sp))
-
-    priv_patterns = _load_private_patterns(private_patterns_file or PRIVATE_PATTERNS_PATH)
+        extra_secrets.extend(_load_contest_env_secrets(sp, extra_safe_literals=priv_safe))
 
     total_hits: dict[str, int] = {}
     records_kept_by_file: dict[str, int] = {}
@@ -300,13 +367,24 @@ def scrub_directory(
         assert src.is_file(), f"Missing allowlisted trajectory file: {src}"
         raw = src.read_text(encoding="utf-8", errors="replace")
         if drop_infra_records and src.suffix == ".jsonl":
-            filtered, kept_n, dropped_n = _filter_jsonl_records(raw)
+            filtered, kept_n, dropped_n = _filter_jsonl_records(raw, extra_drop_patterns=priv_drops)
         else:
             filtered = raw
             kept_n = len([l for l in raw.splitlines() if l.strip()])
             dropped_n = 0
-        cleaned, hits = scrub_text(filtered, extra_secrets=extra_secrets, private_patterns=priv_patterns)
-        rem = verify_zero_leaks(cleaned, extra_secrets=extra_secrets, private_patterns=priv_patterns)
+        cleaned, hits = scrub_text(
+            filtered,
+            extra_secrets=extra_secrets,
+            private_patterns=priv_patterns,
+            extra_safe_literals=priv_safe,
+        )
+        rem = verify_zero_leaks(
+            cleaned,
+            extra_secrets=extra_secrets,
+            private_patterns=priv_patterns,
+            private_drop_patterns=priv_drops,
+            extra_safe_literals=priv_safe,
+        )
         assert not rem, f"Residual matches after scrub on {src}: {rem}"
         dst_name = src.name if preserve_names else f"{i:02d}_{src.name}"
         dst = out_dir / dst_name
@@ -364,7 +442,7 @@ def scrub_directory(
         tar_path.parent.mkdir(parents=True, exist_ok=True)
         with tarfile.open(tar_path, "w:gz") as tf:
             for p in sorted(out_dir.iterdir()):
-                tf.add(p, arcname=f"trajectories/{p.name}")
+                tf.add(p, arcname=f"trajectories/{p.name}", filter=_norm_tarinfo)
 
     return {
         "files_scrubbed": len(scrubbed_files),
@@ -382,7 +460,10 @@ def scrub_directory(
 def run_self_test() -> dict[str, Any]:
     sample = (
         "ssh testuser@10.99.99.1 cat /home/testuser/halo-competition/wt-ft-hf/file.py "
-        "~/notes/todo.txt .cursor/projects/home-phil-demo/state "
+        "~/notes/todo.txt .cursor/projects/home-demo-workspace/state "
+        "repo=halo-private cache=_home_testuser_cache_ link=t3-thread://v2/abc/mcp:launch:123 "
+        'environmentId: "11111111-2222-3333-4444-555555555555" '
+        "-rw-r--r-- 1 testuser testgroup 1024 Dec  6 12:00 notes.txt "
         "email=alice.test@private-corp.org allowed=halo@whitecircle.ai "
         "OPENAI=sk-proj-FAKE1234567890ABCDEF "
         "GH=ghp_FAKE1234567890ABCDEFGH "
@@ -398,6 +479,7 @@ def run_self_test() -> dict[str, Any]:
         cleaned,
         extra_secrets=["SYNTHETIC_ENV_SECRET_XYZ"],
         private_patterns=priv_test,
+        private_drop_patterns=[],
     )
     assert not rem, f"Residual leaks found in self-test: {rem}"
     assert "halo@whitecircle.ai" in cleaned
@@ -405,6 +487,11 @@ def run_self_test() -> dict[str, Any]:
     assert "<REPO>/file.py" in cleaned
     assert "<LOCAL_PATH_REDACTED>" in cleaned
     assert "<LOCAL_HARNESS_PATH_REDACTED>" in cleaned
+    assert "<PRIVATE_REPO_REDACTED>" in cleaned
+    assert "<HOME_CACHE_SLUG_REDACTED>" in cleaned
+    assert "<THREAD_LINK_REDACTED>" in cleaned
+    assert "<UUID_REDACTED>" in cleaned
+    assert "1 user user 1024" in cleaned
     assert "sk-proj-" not in cleaned
     assert "ghp_" not in cleaned
     assert "hf_FAKE" not in cleaned
@@ -422,7 +509,8 @@ def run_self_test() -> dict[str, Any]:
             json.dumps({"type": "GENERIC", "content": "1password item list and memory_search result"}),
             json.dumps({"type": "GENERIC", "content": "RH CLI session list"}),
             json.dumps({"type": "PLANNER_RESPONSE", "content": "t3_thread_list lookup"}),
-            json.dumps({"type": "GENERIC", "content": "check gpubox hardware"}),
+            json.dumps({"type": "GENERIC", "content": 't3_environment_links {"links":[{"id":"x"}]}'}),
+            json.dumps({"type": "GENERIC", "content": "promo_code and council_round notes"}),
             json.dumps({"type": "GENERIC", "content": "REDACTION_RULES inspection"}),
             json.dumps({"type": "response_item", "payload": {"role": "developer", "content": "harness rules"}}),
         ]
@@ -437,7 +525,11 @@ def run_self_test() -> dict[str, Any]:
         )
         assert rep["files_scrubbed"] == 1 and rep["post_scrub_regex_violations"] == 0 and tmp_tar.exists()
         assert rep["records_kept_by_file"]["00_test_traj_raw.jsonl"] == 1
-        assert rep["records_dropped_infra_by_file"]["00_test_traj_raw.jsonl"] == 8
+        assert rep["records_dropped_infra_by_file"]["00_test_traj_raw.jsonl"] == 9
+        with tarfile.open(tmp_tar, "r:gz") as tf:
+            for member in tf.getmembers():
+                assert member.uid == 0 and member.gid == 0
+                assert member.uname == "user" and member.gname == "user"
         return {"status": "self_test_passed", "redactions": hits, "archive_report": rep}
     finally:
         tmp_src.unlink(missing_ok=True)

@@ -20,11 +20,13 @@ Complete inventory of external models, frameworks, replay/benchmark datasets, an
 ## 2. Non-Permissive / Source-Available & License-Hygiene Clarification
 
 Prior draft prose grouped crawled OSS sources under "permissive" and copied initial `crawl_v2_oss.py` metadata tags (`Apache-2.0`) verbatim, and also mislabeled `whitecircle/halo` (`Halo License`, `Apache-2.0` modified by Supplemental Terms — TaaS revenue threshold, with Terms §6.2(a) covering our 8-file `halo/` patch). Exact software/documentation audit across all projects establishes:
-- **`OpenTofu`:** `MPL-2.0` software (**Weak Copyleft**, not permissive) / `CC-BY-4.0` & `MPL-2.0` docs.
-- **`Grafana`:** `AGPL-3.0` core software (**Copyleft**) / `CC-BY-SA-4.0` & `Apache-2.0` docs (legacy `crawl_v2_oss.py` metadata tag corrected).
-- **`Redpanda`:** Current core software uses the **`Redpanda Community Edition License`** (**Source-Available**; historically `BSL-1.1` converting to `Apache-2.0` after 4 years — **not** an OSI permissive license), and crawled documentation pages **reserve rights** (legacy `crawl_v2_oss.py` `Apache-2.0` tag corrected).
+- **`OpenTofu`:** `MPL-2.0` software (**Weak Copyleft**, not permissive) / `Apache-2.0` docs (`opentofu/opentofu.org`; legacy `crawl_v2_oss.py` tag was `MPL-2.0`).
+- **`Grafana`:** `AGPL-3.0` core software & `AGPL-3.0` / `CC-BY-SA-4.0` docs (**Copyleft / ShareAlike**, not permissive; legacy `crawl_v2_oss.py` metadata tag corrected, and all Grafana `doc_excerpt`/`oss_doc_read` prompt passages replaced with label-masked placeholders in the recreated training dataset).
+- **`Redpanda`:** Current core software uses the **`Redpanda Community Edition License`** (**Source-Available**; historically `BSL-1.1` converting to `Apache-2.0` after 4 years — **not** an OSI permissive license), and crawled documentation pages **reserve rights** (legacy `crawl_v2_oss.py` `Apache-2.0` tag corrected, and all Redpanda `doc_excerpt`/`oss_doc_read` prompt passages replaced with label-masked placeholders in the recreated training dataset).
+- **`ClickHouse`:** `Apache-2.0` core software / **`CC-BY-NC-SA-4.0`** (`ClickHouse/clickhouse-docs`, **Non-Commercial ShareAlike**, not permissive; all ClickHouse `doc_excerpt`/`oss_doc_read` prompt passages replaced with label-masked placeholders in the recreated training dataset).
+- **`Valkey`:** `BSD-3-Clause` core software / **`CC-BY-SA-4.0`** (`valkey-io/valkey-doc`, **ShareAlike**; all Valkey `doc_excerpt`/`oss_doc_read` prompt passages replaced with label-masked placeholders in the recreated training dataset).
 - **`CockroachDB`:** `CockroachDB Software License` (**Source-Available** core software; `CC-BY-4.0` documentation); legacy `crawl_v2_oss.py` metadata tag stored `Apache-2.0`.
-- **Metadata-only released `oss_docs_train_v2.jsonl`:** No upstream software binaries/source code were ever used, and in `philbert440/sessionwiki-jev-v2-train`, `oss_docs_train_v2.jsonl` stores **metadata-only provenance records** across all `216` rows (verbatim `markdown` snapshots stripped for license hygiene and Hub commit history squashed; only derived clean-room synthetic workspaces enter `sft_v2_rows.jsonl` and `baked_s25_v2_compat_16k`).
+- **Prompt Excerpt Policy & Recreated `philbert440/sessionwiki-jev-v2-train`:** No upstream software binaries/source code were ever used. In the recreated `philbert440/sessionwiki-jev-v2-train` repo (purging prior SHAs `95ee843f`, `20a18423`), `oss_docs_train_v2.jsonl` stores **metadata-only provenance records** across `216` rows (`markdown` stripped), while prompts in `sft_v2_rows.jsonl`, GRPO splits, and `baked_s25_v2_compat_16k` embed `doc_excerpt`/`oss_doc_read` passages from the remaining **39 permissive / CC-BY-4.0 OSS documentation sources** under their respective licenses, and replace all verbatim passages from the 4 restricted/NC/SA sources (`Redpanda`, `ClickHouse`, `Grafana`, `Valkey`) with same-length label-masked (`labels == -100`) placeholders across `24/547` train bins (`96` spans, `129,664` tokens) + `2/11` val bins (`8` spans, `10,114` tokens; `0` supervised label tokens changed).
 
 ## 3. Complete Crawled & Cached OSS Documentation Project Inventory
 
@@ -36,22 +38,22 @@ Prior draft prose grouped crawled OSS sources under "permissive" and copied init
 | `Astro` | `train` (`oss_docs_train_v2`) | 5 docs | `https://docs.astro.build/` | MIT | Permissive |
 | `Axum` | `train` (`oss_docs_train_v2`) | 5 docs | `https://docs.rs/axum/` | MIT | Permissive |
 | `Bun` | `train` (`oss_docs_train_v2`) | 5 docs | `https://bun.sh/docs/` | MIT | Permissive |
-| `Cargo` | `train` (`oss_docs_train_v2`) | 5 docs | `https://doc.rust-lang.org/cargo/` | MIT | Permissive |
+| `Cargo` | `train` (`oss_docs_train_v2`) | 5 docs | `https://doc.rust-lang.org/cargo/` | MIT OR Apache-2.0 (rust-lang/cargo) | Permissive |
 | `Celery` | `train` (`oss_docs_train_v2`) | 5 docs | `https://docs.celeryq.dev/` | BSD-3-Clause | Permissive |
-| `ClickHouse` | `train` (`oss_docs_train_v2`) | 5 docs | `https://clickhouse.com/docs/` | Apache-2.0 | Permissive |
+| `ClickHouse` | `train` (`oss_docs_train_v2`) | 5 docs | `https://clickhouse.com/docs/` | Apache-2.0 (software) / CC-BY-NC-SA-4.0 (ClickHouse/clickhouse-docs) | Non-Commercial ShareAlike (docs; excerpts redacted in released train dataset) |
 | `Delta Lake` | `train` (`oss_docs_train_v2`) | 5 docs | `https://docs.delta.io/` | Apache-2.0 | Permissive |
 | `Deno` | `train` (`oss_docs_train_v2`) | 5 docs | `https://docs.deno.com/` | MIT | Permissive |
 | `Envoy` | `train` (`oss_docs_train_v2`) | 5 docs | `https://www.envoyproxy.io/docs/` | Apache-2.0 | Permissive |
 | `FastAPI` | `train` (`oss_docs_train_v2`) | 6 docs | `https://fastapi.tiangolo.com/reference/dependencies` | MIT | Permissive |
 | `Go` | `train` (`oss_docs_train_v2`) | 5 docs | `https://go.dev/doc/` | BSD-3-Clause | Permissive |
-| `Grafana` | `train` (`oss_docs_train_v2`) | 5 docs | `https://grafana.com/docs/grafana/` | AGPL-3.0 (software) / CC-BY-SA-4.0 & Apache-2.0 (docs; tag updated) | Copyleft (software); verbatim docs omitted |
-| `Helm` | `train` (`oss_docs_train_v2`) | 5 docs | `https://helm.sh/docs/` | Apache-2.0 | Permissive |
+| `Grafana` | `train` (`oss_docs_train_v2`) | 5 docs | `https://grafana.com/docs/grafana/` | AGPL-3.0 (software) / AGPL-3.0 & CC-BY-SA-4.0 (docs) | Copyleft / ShareAlike (excerpts redacted in released train dataset) |
+| `Helm` | `train` (`oss_docs_train_v2`) | 5 docs | `https://helm.sh/docs/` | Apache-2.0 (software) / MIT (helm/helm-www docs) | Permissive |
 | `Iceberg` | `train` (`oss_docs_train_v2`) | 5 docs | `https://iceberg.apache.org/docs/` | Apache-2.0 | Permissive |
-| `Kubernetes` | `train` (`oss_docs_train_v2`) | 5 docs | `https://kubernetes.io/docs/concepts` | Apache-2.0 | Permissive |
+| `Kubernetes` | `train` (`oss_docs_train_v2`) | 5 docs | `https://kubernetes.io/docs/concepts` | Apache-2.0 (software) / CC-BY-4.0 (kubernetes/website docs) | Permissive / CC-BY-4.0 (docs) |
 | `Milvus` | `train` (`oss_docs_train_v2`) | 5 docs | `https://milvus.io/docs/` | Apache-2.0 | Permissive |
 | `NATS` | `train` (`oss_docs_train_v2`) | 5 docs | `https://docs.nats.io/` | Apache-2.0 | Permissive |
 | `Next.js` | `train` (`oss_docs_train_v2`) | 5 docs | `https://nextjs.org/docs/` | MIT | Permissive |
-| `OpenTofu` | `train` (`oss_docs_train_v2`) | 5 docs | `https://opentofu.org/docs/` | MPL-2.0 (software) / CC-BY-4.0 & MPL-2.0 (docs; tag updated) | Weak Copyleft; verbatim docs omitted |
+| `OpenTofu` | `train` (`oss_docs_train_v2`) | 5 docs | `https://opentofu.org/docs/` | MPL-2.0 (software) / Apache-2.0 (opentofu/opentofu.org docs) | Weak Copyleft (software) / Permissive (docs) |
 | `PEFT` | `train` (`oss_docs_train_v2`) | 0 docs kept in v2 crawl | `https://huggingface.co/docs/peft/` | Apache-2.0 | Permissive |
 | `PostgreSQL` | `train` (`oss_docs_train_v2`) | 5 docs | `https://www.postgresql.org/docs/` | PostgreSQL | Permissive |
 | `Prefect` | `train` (`oss_docs_train_v2`) | 5 docs | `https://docs.prefect.io/` | Apache-2.0 | Permissive |
@@ -61,7 +63,7 @@ Prior draft prose grouped crawled OSS sources under "permissive" and copied init
 | `Pytest` | `train` (`oss_docs_train_v2`) | 5 docs | `https://docs.pytest.org/en/stable/how-to/parametrize.html` | MIT | Permissive |
 | `Qdrant` | `train` (`oss_docs_train_v2`) | 5 docs | `https://qdrant.tech/documentation/` | Apache-2.0 | Permissive |
 | `Ray` | `train` (`oss_docs_train_v2`) | 5 docs | `https://docs.ray.io/en/latest/ray-core/walkthrough.html` | Apache-2.0 | Permissive |
-| `Redpanda` | `train` (`oss_docs_train_v2`) | 5 docs | `https://docs.redpanda.com/` | Redpanda Community Edition License (current core; historically BSL-1.1); docs all rights reserved (tag updated) | Source-Available (NOT permissive); verbatim docs omitted |
+| `Redpanda` | `train` (`oss_docs_train_v2`) | 5 docs | `https://docs.redpanda.com/` | Redpanda Community Edition License (current core; historically BSL-1.1); docs all rights reserved | Source-Available / Reserved-Rights docs (excerpts redacted in released train dataset) |
 | `Ruff` | `train` (`oss_docs_train_v2`) | 5 docs | `https://docs.astral.sh/ruff/linter` | MIT | Permissive |
 | `SQLAlchemy` | `train` (`oss_docs_train_v2`) | 5 docs | `http://docs.sqlalchemy.org/en/latest/orm/extensions/asyncio.html` | MIT | Permissive |
 | `Spark` | `train` (`oss_docs_train_v2`) | 5 docs | `https://spark.apache.org/docs/` | Apache-2.0 | Permissive |
@@ -69,20 +71,20 @@ Prior draft prose grouped crawled OSS sources under "permissive" and copied init
 | `Temporal` | `train` (`oss_docs_train_v2`) | 5 docs | `https://docs.temporal.io/` | MIT | Permissive |
 | `Tokio` | `train` (`oss_docs_train_v2`) | 5 docs | `https://tokio.rs/tokio/` | MIT | Permissive |
 | `Transformers` | `train` (`oss_docs_train_v2`) | 5 docs | `https://huggingface.co/docs/transformers/chat_templating_multimodal` | Apache-2.0 | Permissive |
-| `TypeScript` | `train` (`oss_docs_train_v2`) | 5 docs | `https://www.typescriptlang.org/docs/handbook/2/objects.html` | Apache-2.0 | Permissive |
-| `Valkey` | `train` (`oss_docs_train_v2`) | 5 docs | `https://valkey.io/` | BSD-3-Clause | Permissive |
+| `TypeScript` | `train` (`oss_docs_train_v2`) | 5 docs | `https://www.typescriptlang.org/docs/handbook/2/objects.html` | Apache-2.0 (software) / CC-BY-4.0 (microsoft/TypeScript-Website docs) | Permissive / CC-BY-4.0 (docs) |
+| `Valkey` | `train` (`oss_docs_train_v2`) | 5 docs | `https://valkey.io/` | BSD-3-Clause (software) / CC-BY-SA-4.0 (valkey-io/valkey-doc) | ShareAlike docs (excerpts redacted in released train dataset) |
 | `Vite` | `train` (`oss_docs_train_v2`) | 5 docs | `https://vite.dev/` | MIT | Permissive |
 | `dbt` | `train` (`oss_docs_train_v2`) | 5 docs | `https://docs.getdbt.com/` | Apache-2.0 | Permissive |
-| `gRPC` | `train` (`oss_docs_train_v2`) | 5 docs | `https://grpc.io/docs/` | Apache-2.0 | Permissive |
+| `gRPC` | `train` (`oss_docs_train_v2`) | 5 docs | `https://grpc.io/docs/` | Apache-2.0 (software) / CC-BY-4.0 (grpc/grpc.io docs) | Permissive / CC-BY-4.0 (docs) |
 | `llama.cpp` | `train` (`oss_docs_train_v2`) | 0 docs kept in v2 crawl | `https://github.com/ggml-org/llama.cpp/` | MIT | Permissive |
 | `DuckDB` | `eval` (`oss_grounded_eval_40`) | 10 workspaces | `https://duckdb.org/docs/2.0/guides/file_formats/parquet_import.html` | MIT | Permissive |
-| `OpenTelemetry` | `eval` (`oss_grounded_eval_40`) | 10 workspaces | `https://opentelemetry.io/docs/concepts/components` | Apache-2.0 | Permissive |
+| `OpenTelemetry` | `eval` (`oss_grounded_eval_40`) | 10 workspaces | `https://opentelemetry.io/docs/concepts/components` | Apache-2.0 (software) / CC-BY-4.0 (open-telemetry/opentelemetry.io) | Permissive (Attribution) |
 | `Polars` | `eval` (`oss_grounded_eval_40`) | 10 workspaces | `https://docs.pola.rs/user-guide/lazy/execution` | MIT | Permissive |
 | `vLLM` | `eval` (`oss_grounded_eval_40`) | 10 workspaces | `https://docs.vllm.ai/en/v0.10.1.1/examples/offline_inference/audio_language.html` | Apache-2.0 | Permissive |
-| `Actix` | `eval` (`realworld_mem_eval_120`) | 3 workspaces (12 prompts) | `https://actix.rs/docs/` | MIT | Permissive |
+| `Actix` | `eval` (`realworld_mem_eval_120`) | 3 workspaces (12 prompts) | `https://actix.rs/docs/` | MIT OR Apache-2.0 (software) / Apache-2.0 (actix/actix-website) | Permissive |
 | `Caddy` | `eval` (`realworld_mem_eval_120`) | 2 workspaces (8 prompts) | `https://caddyserver.com/docs/` | Apache-2.0 | Permissive |
 | `CockroachDB` | `eval` (`realworld_mem_eval_120`) | 3 workspaces (12 prompts) | `https://www.cockroachlabs.com/docs/` | CockroachDB Software License (software) / CC-BY-4.0 (docs) [tag: Apache-2.0] | Source-Available (software; NOT permissive) |
-| `Drizzle` | `eval` (`realworld_mem_eval_120`) | 3 workspaces (12 prompts) | `https://orm.drizzle.team/docs/` | Apache-2.0 | Permissive |
+| `Drizzle` | `eval` (`realworld_mem_eval_120`) | 3 workspaces (12 prompts) | `https://orm.drizzle.team/docs/` | Apache-2.0 (software) / CC-BY-4.0 (drizzle-team/drizzle-orm-docs) | Permissive (Attribution) |
 | `Hatch` | `eval` (`realworld_mem_eval_120`) | 2 workspaces (8 prompts) | `https://hatch.pypa.io/` | MIT | Permissive |
 | `Litestar` | `eval` (`realworld_mem_eval_120`) | 2 workspaces (8 prompts) | `https://docs.litestar.dev/` | MIT | Permissive |
 | `Nuxt` | `eval` (`realworld_mem_eval_120`) | 3 workspaces (12 prompts) | `https://nuxt.com/docs/` | MIT | Permissive |
@@ -93,4 +95,4 @@ Prior draft prose grouped crawled OSS sources under "permissive" and copied init
 | `Traefik` | `eval` (`realworld_mem_eval_120`) | 2 workspaces (8 prompts) | `https://doc.traefik.io/traefik/` | MIT | Permissive |
 | `Vitest` | `eval` (`realworld_mem_eval_120`) | 1 workspaces (4 prompts) | `https://vitest.dev/` | MIT | Permissive |
 | `Zig` | `eval` (`realworld_mem_eval_120`) | 2 workspaces (8 prompts) | `https://ziglang.org/` | MIT | Permissive |
-| `uv` | `eval` (`realworld_mem_eval_120`) | 1 workspaces (4 prompts) | `https://docs.astral.sh/uv/` | MIT | Permissive |
+| `uv` | `eval` (`realworld_mem_eval_120`) | 1 workspaces (4 prompts) | `https://docs.astral.sh/uv/` | MIT OR Apache-2.0 | Permissive |
