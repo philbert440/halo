@@ -6,8 +6,8 @@
     "overlap_count": 0,
     "denylist_hits": 0
   },
-  "out_train_jsonl": "/home/phil/halo-competition/local_data/track2_v2/oss_docs_train_v2.jsonl",
-  "out_eval_jsonl": "/home/phil/halo-competition/local_data/track2_v2/oss_docs_eval_v2.jsonl",
+  "out_train_jsonl": "<LOCAL_WORKSPACE>/local_data/track2_v2/oss_docs_train_v2.jsonl",
+  "out_eval_jsonl": "<LOCAL_WORKSPACE>/local_data/track2_v2/oss_docs_eval_v2.jsonl",
   "train_docs_total": 216,
   "train_projects_covered": 43,
   "eval_docs_total": 75,

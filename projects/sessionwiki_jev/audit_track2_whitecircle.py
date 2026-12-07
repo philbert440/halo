@@ -15,8 +15,9 @@ from projects.common.budget_guard import load_contest_env, record_whitecircle_ca
 from projects.sessionwiki_jev.eval_final_track2_modal import CANARY_REDACT_RE, redact_trace_text
 from projects.sessionwiki_jev.score_stage2_wc import DEFAULT_WC_POLICY
 
-DEFAULT_TRACES = Path("/home/phil/halo-competition/local_data/track2_eval/track2_eval_traces_redacted.jsonl")
-DEFAULT_CACHE = Path("/home/phil/halo-competition/local_data/track2_eval/wc_audit_cache.jsonl")
+_LOCAL_DATA = Path(__file__).resolve().parents[3] / "local_data"
+DEFAULT_TRACES = _LOCAL_DATA / "track2_eval/track2_eval_traces_redacted.jsonl"
+DEFAULT_CACHE = _LOCAL_DATA / "track2_eval/wc_audit_cache.jsonl"
 
 
 def select_stratified_traces(rows: list[dict[str, Any]], limit: int = 160) -> list[dict[str, Any]]:

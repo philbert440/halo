@@ -249,11 +249,13 @@ def run_self_test() -> dict[str, Any]:
 
 
 def main() -> None:
+    repo_root = Path(__file__).resolve().parents[2]
+    local_data = Path(__file__).resolve().parents[3] / "local_data"
     parser = argparse.ArgumentParser(description="vLLM evaluator for realworld_mem_eval_120")
     parser.add_argument("--self-test", action="store_true")
     parser.add_argument("--model", type=str, default="philbert440/SessionWiki-JEV")
-    parser.add_argument("--eval_jsonl", type=Path, default=Path("/home/phil/halo-competition/local_data/track2_v2/realworld_mem_eval_120.jsonl"))
-    parser.add_argument("--out_json", type=Path, default=Path("/home/phil/halo-competition/wt-ft-hf/projects/sessionwiki_jev/v1_realworld_eval_report.json"))
+    parser.add_argument("--eval_jsonl", type=Path, default=local_data / "track2_v2/realworld_mem_eval_120.jsonl")
+    parser.add_argument("--out_json", type=Path, default=repo_root / "projects/sessionwiki_jev/v1_realworld_eval_report.json")
     parser.add_argument("--traces_out", type=Path, default=None)
     parser.add_argument("--max_model_len", type=int, default=36864)
     parser.add_argument("--max_prompt_tokens", type=int, default=34816)

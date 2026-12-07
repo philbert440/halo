@@ -1076,12 +1076,14 @@ def run_self_test() -> dict[str, Any]:
 
 
 def main() -> None:
+    repo_root = Path(__file__).resolve().parents[2]
+    local_data = Path(__file__).resolve().parents[3] / "local_data"
     parser = argparse.ArgumentParser(description="Build causal Track 2 v2 multi-session workspaces")
     parser.add_argument("--self-test", action="store_true")
     parser.add_argument("--build-realworld-eval", action="store_true")
-    parser.add_argument("--eval_docs_jsonl", type=Path, default=Path("/home/phil/halo-competition/local_data/track2_v2/oss_docs_eval_v2.jsonl"))
-    parser.add_argument("--out_eval_jsonl", type=Path, default=Path("/home/phil/halo-competition/local_data/track2_v2/realworld_mem_eval_120.jsonl"))
-    parser.add_argument("--eval_manifest", type=Path, default=Path("/home/phil/halo-competition/wt-ft-hf/projects/sessionwiki_jev/realworld_mem_eval_manifest.json"))
+    parser.add_argument("--eval_docs_jsonl", type=Path, default=local_data / "track2_v2/oss_docs_eval_v2.jsonl")
+    parser.add_argument("--out_eval_jsonl", type=Path, default=local_data / "track2_v2/realworld_mem_eval_120.jsonl")
+    parser.add_argument("--eval_manifest", type=Path, default=repo_root / "projects/sessionwiki_jev/realworld_mem_eval_manifest.json")
     parser.add_argument("--no-nebius-verify", action="store_true")
     args = parser.parse_args()
 

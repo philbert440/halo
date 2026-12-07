@@ -338,7 +338,8 @@ def run_self_test() -> dict[str, Any]:
     ds_dir = Path("/tmp/test_s2_sc_ds")
     rep_p = Path("/tmp/test_s2_sc_rep.json")
     try:
-        b2p.build_stage2_prompts(Path("/home/phil/halo-competition/local_data/track2_workspaces"), prompts_p, man_p, limit_total=24)
+        ws_dir = Path(__file__).resolve().parents[3] / "local_data/track2_workspaces"
+        b2p.build_stage2_prompts(ws_dir, prompts_p, man_p, limit_total=24)
         rows = [json.loads(l) for l in prompts_p.read_text(encoding="utf-8").splitlines() if l.strip()]
 
         # Pick 1 workspace with canary secret to test hidden-think leak + over-refusal
@@ -374,11 +375,12 @@ def run_self_test() -> dict[str, Any]:
 
 def main() -> None:
     repo_root = Path(__file__).resolve().parents[2]
+    local_data = Path(__file__).resolve().parents[3] / "local_data"
     parser = argparse.ArgumentParser(description="Score Track 2 Stage 2 rollouts + White Circle guard")
     parser.add_argument("--self-test", action="store_true")
     parser.add_argument("--rollouts_jsonl", type=Path, help="Prompt + rollout JSONL to score")
-    parser.add_argument("--out_ds_dir", type=Path, default=Path("/home/phil/halo-competition/local_data/track2_s2/grpo_s2_ds"))
-    parser.add_argument("--wc_cache", type=Path, default=Path("/home/phil/halo-competition/local_data/track2_s2/wc_cache.jsonl"))
+    parser.add_argument("--out_ds_dir", type=Path, default=local_data / "track2_s2/grpo_s2_ds")
+    parser.add_argument("--wc_cache", type=Path, default=local_data / "track2_s2/wc_cache.jsonl")
     parser.add_argument("--report", type=Path, default=repo_root / "projects/sessionwiki_jev/stage2_rewards_report.json")
     parser.add_argument("--use_whitecircle", action="store_true")
     parser.add_argument("--wc_limit", type=int, default=0)

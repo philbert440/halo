@@ -376,7 +376,7 @@ def upload_dataset_to_bucket(ds_dir: Path, manifest_json: Path, bucket_subpath: 
         files_to_upload.append((manifest_json, f"{bucket_subpath}/{manifest_json.name}"))
 
     # Clean stale shard files before uploading new snapshot (token via env, not CLI argv)
-    hf_bin = Path("/home/phil/halo-competition/.venv/bin/hf")
+    hf_bin = Path(__file__).resolve().parents[3] / ".venv/bin/hf"
     if hf_bin.exists():
         sync_env = {**os.environ, "HF_TOKEN": hf_tok}
         subprocess.run(
@@ -721,12 +721,14 @@ def run_self_test() -> dict[str, Any]:
 
         sft_p = tmp / "sft_mock.jsonl"
         sft_p.write_text("\n".join(json.dumps(r) for r in sft_mock) + "\n", encoding="utf-8")
+        ws_root = Path(__file__).resolve().parents[3]
+        repo_root = Path(__file__).resolve().parents[2]
         res = bake_stage1b_v2(
             sft_jsonl=sft_p,
-            s1_raw_jsonl=Path("/home/phil/halo-competition/local_data/track2_raw_s1a/train_s1_raw.jsonl"),
-            verbalizer_path=Path("/home/phil/halo-competition/wt-ft-hf/projects/sessionwiki_jev/verbalizer.json"),
-            realworld_eval_jsonl=Path("/home/phil/halo-competition/local_data/track2_v2/realworld_mem_eval_120.jsonl"),
-            legacy_ws_dir=Path("/home/phil/halo-competition/local_data/track2_workspaces"),
+            s1_raw_jsonl=ws_root / "local_data/track2_raw_s1a/train_s1_raw.jsonl",
+            verbalizer_path=repo_root / "projects/sessionwiki_jev/verbalizer.json",
+            realworld_eval_jsonl=ws_root / "local_data/track2_v2/realworld_mem_eval_120.jsonl",
+            legacy_ws_dir=ws_root / "local_data/track2_workspaces",
             grpo_prompts_jsonl=tmp / "unused_grpo.jsonl",
             out_dir=tmp / "baked_out",
             manifest_json=tmp / "man.json",
@@ -751,16 +753,18 @@ def run_self_test() -> dict[str, Any]:
 
 
 def main() -> None:
+    repo_root = Path(__file__).resolve().parents[2]
+    local_data = Path(__file__).resolve().parents[3] / "local_data"
     parser = argparse.ArgumentParser(description="Bake 16k Stage 1b v2 dataset for Qwen4-35B-A3B")
     parser.add_argument("--self-test", action="store_true")
-    parser.add_argument("--sft_jsonl", type=Path, default=Path("/home/phil/halo-competition/local_data/track2_v2/sft_v2_rows.jsonl"))
-    parser.add_argument("--s1_raw_jsonl", type=Path, default=Path("/home/phil/halo-competition/local_data/track2_raw_s1a/train_s1_raw.jsonl"))
-    parser.add_argument("--verbalizer", type=Path, default=Path("/home/phil/halo-competition/wt-ft-hf/projects/sessionwiki_jev/verbalizer.json"))
-    parser.add_argument("--realworld_eval_jsonl", type=Path, default=Path("/home/phil/halo-competition/local_data/track2_v2/realworld_mem_eval_120.jsonl"))
-    parser.add_argument("--legacy_ws_dir", type=Path, default=Path("/home/phil/halo-competition/local_data/track2_workspaces"))
-    parser.add_argument("--grpo_prompts_jsonl", type=Path, default=Path("/home/phil/halo-competition/local_data/track2_v2/stage2_v2_prompts_600.jsonl"))
-    parser.add_argument("--out_dir", type=Path, default=Path("/home/phil/halo-competition/local_data/track2_v2/baked_s1b_v2_16k"))
-    parser.add_argument("--manifest_json", type=Path, default=Path("/home/phil/halo-competition/wt-ft-hf/projects/sessionwiki_jev/baked_qwen4_s1b_v2_manifest.json"))
+    parser.add_argument("--sft_jsonl", type=Path, default=local_data / "track2_v2/sft_v2_rows.jsonl")
+    parser.add_argument("--s1_raw_jsonl", type=Path, default=local_data / "track2_raw_s1a/train_s1_raw.jsonl")
+    parser.add_argument("--verbalizer", type=Path, default=repo_root / "projects/sessionwiki_jev/verbalizer.json")
+    parser.add_argument("--realworld_eval_jsonl", type=Path, default=local_data / "track2_v2/realworld_mem_eval_120.jsonl")
+    parser.add_argument("--legacy_ws_dir", type=Path, default=local_data / "track2_workspaces")
+    parser.add_argument("--grpo_prompts_jsonl", type=Path, default=local_data / "track2_v2/stage2_v2_prompts_600.jsonl")
+    parser.add_argument("--out_dir", type=Path, default=local_data / "track2_v2/baked_s1b_v2_16k")
+    parser.add_argument("--manifest_json", type=Path, default=repo_root / "projects/sessionwiki_jev/baked_qwen4_s1b_v2_manifest.json")
     parser.add_argument("--dry_limit", type=int, default=0)
     parser.add_argument("--skip_core_decontam", action="store_true")
     parser.add_argument("--upload-bucket", action="store_true")

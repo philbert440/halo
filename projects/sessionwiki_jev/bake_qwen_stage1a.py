@@ -284,11 +284,12 @@ def bake_qwen_stage1a(
 
 
 def main() -> None:
+    local_data = Path(__file__).resolve().parents[3] / "local_data"
     parser = argparse.ArgumentParser(description="Bake Track 2 Stage 1a dataset for Qwen4 or Qwen3.6")
     parser.add_argument("--model_id", default="Qwen/Qwen4-35B-A3B")
-    parser.add_argument("--raw_dir", type=Path, default=Path("/home/phil/halo-competition/local_data/track2_raw_s1a"))
+    parser.add_argument("--raw_dir", type=Path, default=local_data / "track2_raw_s1a")
     parser.add_argument("--verbalizer", type=Path, default=Path("projects/sessionwiki_jev/verbalizer.json"))
-    parser.add_argument("--out_dir", type=Path, default=Path("/home/phil/halo-competition/local_data/track2_baked_qwen4"))
+    parser.add_argument("--out_dir", type=Path, default=local_data / "track2_baked_qwen4")
     parser.add_argument("--report_dir", type=Path, default=Path("projects/sessionwiki_jev"))
     parser.add_argument("--dry_limit", type=int, default=0)
     args = parser.parse_args()

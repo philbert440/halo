@@ -47,6 +47,8 @@ INFRA_RECORD_TYPES: frozenset[str] = frozenset({
     "session_meta",
     "session-owner",
 })
+OPAQUE_BLOB_KEYS: frozenset[str] = frozenset({"encrypted_content", "signature"})
+_OPAQUE_KEY_RE = re.compile(r'"(?:encrypted_content|signature)"\s*:')
 
 INFRA_DROP_LINE_RE = re.compile(
     r"(?i)(?:"
@@ -276,9 +278,35 @@ def verify_zero_leaks(
         hits.append("contest_env_secrets")
     if _RESIDUAL_FORBIDDEN_RE.search(text):
         hits.append("residual_forbidden_marker")
+    if _OPAQUE_KEY_RE.search(text):
+        hits.append("residual_opaque_blob_key")
     if any(dp.search(text) for dp in priv_drop):
         hits.append("residual_private_drop_marker")
     return hits
+
+
+def _strip_opaque_keys(obj: Any) -> tuple[Any, int]:
+    """Recursively remove uninspectable opaque reasoning/signature blobs from JSON records."""
+    if isinstance(obj, dict):
+        removed = 0
+        out: dict[str, Any] = {}
+        for k, v in obj.items():
+            if k in OPAQUE_BLOB_KEYS:
+                removed += 1
+                continue
+            cleaned_v, sub_removed = _strip_opaque_keys(v)
+            out[k] = cleaned_v
+            removed += sub_removed
+        return out, removed
+    if isinstance(obj, list):
+        removed = 0
+        out_list: list[Any] = []
+        for item in obj:
+            cleaned_item, sub_removed = _strip_opaque_keys(item)
+            out_list.append(cleaned_item)
+            removed += sub_removed
+        return out_list, removed
+    return obj, 0
 
 
 def _should_drop_record(raw_line: str, *, extra_drop_patterns: list[re.Pattern[str]] | None = None) -> bool:
@@ -316,7 +344,13 @@ def _filter_jsonl_records(
         if _should_drop_record(line, extra_drop_patterns=extra_drop_patterns):
             dropped += 1
             continue
-        kept.append(line)
+        try:
+            obj = json.loads(line)
+        except Exception:
+            kept.append(line)
+            continue
+        cleaned_obj, removed = _strip_opaque_keys(obj)
+        kept.append(json.dumps(cleaned_obj, ensure_ascii=False) if removed > 0 else line)
     return ("\n".join(kept) + ("\n" if kept else "")), len(kept), dropped
 
 
@@ -503,7 +537,12 @@ def run_self_test() -> dict[str, Any]:
     tmp_tar = Path("/tmp/test_traj_out.tar.gz")
     try:
         rows = [
-            json.dumps({"type": "USER_INPUT", "content": sample}),
+            json.dumps({
+                "type": "USER_INPUT",
+                "content": sample,
+                "signature": "opaque-sig",
+                "nested": {"encrypted_content": "opaque-enc"},
+            }),
             json.dumps({"type": "api-request-blob", "content": "huge system prompt dump"}),
             json.dumps({"type": "session_meta", "payload": {"creator_user_id": "user-123"}}),
             json.dumps({"type": "GENERIC", "content": "1password item list and memory_search result"}),
@@ -526,6 +565,9 @@ def run_self_test() -> dict[str, Any]:
         assert rep["files_scrubbed"] == 1 and rep["post_scrub_regex_violations"] == 0 and tmp_tar.exists()
         assert rep["records_kept_by_file"]["00_test_traj_raw.jsonl"] == 1
         assert rep["records_dropped_infra_by_file"]["00_test_traj_raw.jsonl"] == 9
+        out_txt = (tmp_out / "00_test_traj_raw.jsonl").read_text(encoding="utf-8")
+        assert '"signature"' not in out_txt and '"encrypted_content"' not in out_txt
+        assert "residual_opaque_blob_key" in verify_zero_leaks('{"signature": "x"}', private_patterns=[], private_drop_patterns=[])
         with tarfile.open(tmp_tar, "r:gz") as tf:
             for member in tf.getmembers():
                 assert member.uid == 0 and member.gid == 0

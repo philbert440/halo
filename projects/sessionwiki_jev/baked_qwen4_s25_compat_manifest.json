@@ -73,7 +73,7 @@
   "packing_efficiency": 0.9993,
   "zero_canary_leaks_verified": true,
   "zero_eval_overlap_verified": true,
-  "dataset_dir": "/home/rivet/halo-competition/local_data/track2_v2/baked_s25_compat_16k",
+  "dataset_dir": "<LOCAL_WORKSPACE>/local_data/track2_v2/baked_s25_compat_16k",
   "bucket_upload": {
     "bucket_id": "philbert440/halo-runs",
     "prefix": "track2_v2/baked_s25_compat_16k",

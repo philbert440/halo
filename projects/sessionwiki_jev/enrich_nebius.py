@@ -248,8 +248,9 @@ async def run_enrichment(
 
 
 def main() -> None:
+    local_data = Path(__file__).resolve().parents[3] / "local_data"
     parser = argparse.ArgumentParser(description="Guarded Nebius transcript enricher for Track 2")
-    parser.add_argument("--workspaces_dir", type=Path, default=Path("/home/phil/halo-competition/local_data/track2_workspaces"))
+    parser.add_argument("--workspaces_dir", type=Path, default=local_data / "track2_workspaces")
     parser.add_argument("--mode", choices=["pilot", "batch"], default="pilot")
     parser.add_argument("--concurrency", type=int, default=8)
     parser.add_argument("--train_n", type=int, default=300)

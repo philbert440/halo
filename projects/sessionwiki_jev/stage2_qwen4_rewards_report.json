@@ -6,7 +6,7 @@
   "min_reward": -3.5,
   "max_reward": 1.55,
   "mean_reward": 0.6681,
-  "out_ds_dir": "/home/phil/halo-competition/local_data/track2_s2/grpo_s2_qwen4_ds",
+  "out_ds_dir": "<LOCAL_WORKSPACE>/local_data/track2_s2/grpo_s2_qwen4_ds",
   "wc_stats": {
     "target_rows": 184,
     "total_completions": 700,

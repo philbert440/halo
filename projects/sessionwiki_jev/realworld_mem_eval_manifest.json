@@ -1,5 +1,5 @@
 {
-  "out_jsonl": "/home/phil/halo-competition/local_data/track2_v2/realworld_mem_eval_120.jsonl",
+  "out_jsonl": "<LOCAL_WORKSPACE>/local_data/track2_v2/realworld_mem_eval_120.jsonl",
   "sha256": "12448c93c0e4c542b7d22868af1eac07e85be2d736f0c6ba4aa80216b1297254",
   "workspaces_count": 30,
   "tasks_count": 120,

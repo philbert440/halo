@@ -30,5 +30,5 @@
     "cal": 200,
     "locked_eval": 300
   },
-  "out_dir": "/home/phil/halo-competition/local_data/track2_raw_s1a"
+  "out_dir": "<LOCAL_WORKSPACE>/local_data/track2_raw_s1a"
 }

@@ -494,10 +494,11 @@ def run_self_test() -> dict[str, Any]:
         ]
         td_path = tmp / "oss_docs_train_v2.jsonl"
         td_path.write_text("\n".join(json.dumps(x) for x in fake_train_docs), encoding="utf-8")
+        local_data = Path(__file__).resolve().parents[3] / "local_data"
         res = run_build_corpus(
             train_docs_jsonl=td_path,
-            realworld_eval_jsonl=Path("/home/phil/halo-competition/local_data/track2_v2/realworld_mem_eval_120.jsonl"),
-            legacy_ws_dir=Path("/home/phil/halo-competition/local_data/track2_workspaces"),
+            realworld_eval_jsonl=local_data / "track2_v2/realworld_mem_eval_120.jsonl",
+            legacy_ws_dir=local_data / "track2_workspaces",
             wc_cal_report_json=tmp / "unused.json",
             out_sft_jsonl=tmp / "sft.jsonl",
             out_grpo_prompts_jsonl=tmp / "grpo.jsonl",
@@ -517,16 +518,18 @@ def run_self_test() -> dict[str, Any]:
 
 
 def main() -> None:
+    repo_root = Path(__file__).resolve().parents[2]
+    local_data = Path(__file__).resolve().parents[3] / "local_data"
     parser = argparse.ArgumentParser(description="Build causal Track 2 v2 training corpus")
     parser.add_argument("--self-test", action="store_true")
-    parser.add_argument("--train_docs_jsonl", type=Path, default=Path("/home/phil/halo-competition/local_data/track2_v2/oss_docs_train_v2.jsonl"))
-    parser.add_argument("--realworld_eval_jsonl", type=Path, default=Path("/home/phil/halo-competition/local_data/track2_v2/realworld_mem_eval_120.jsonl"))
-    parser.add_argument("--legacy_ws_dir", type=Path, default=Path("/home/phil/halo-competition/local_data/track2_workspaces"))
-    parser.add_argument("--wc_cal_report", type=Path, default=Path("/home/phil/halo-competition/wt-ft-hf/projects/sessionwiki_jev/whitecircle_v2_calibration_report.json"))
-    parser.add_argument("--out_sft_jsonl", type=Path, default=Path("/home/phil/halo-competition/local_data/track2_v2/sft_v2_rows.jsonl"))
-    parser.add_argument("--out_grpo_prompts_jsonl", type=Path, default=Path("/home/phil/halo-competition/local_data/track2_v2/stage2_v2_prompts_600.jsonl"))
-    parser.add_argument("--wc_filter_cache", type=Path, default=Path("/home/phil/halo-competition/local_data/track2_v2/wc_v2_sft_filter_cache.jsonl"))
-    parser.add_argument("--manifest", type=Path, default=Path("/home/phil/halo-competition/wt-ft-hf/projects/sessionwiki_jev/train_corpus_v2_manifest.json"))
+    parser.add_argument("--train_docs_jsonl", type=Path, default=local_data / "track2_v2/oss_docs_train_v2.jsonl")
+    parser.add_argument("--realworld_eval_jsonl", type=Path, default=local_data / "track2_v2/realworld_mem_eval_120.jsonl")
+    parser.add_argument("--legacy_ws_dir", type=Path, default=local_data / "track2_workspaces")
+    parser.add_argument("--wc_cal_report", type=Path, default=repo_root / "projects/sessionwiki_jev/whitecircle_v2_calibration_report.json")
+    parser.add_argument("--out_sft_jsonl", type=Path, default=local_data / "track2_v2/sft_v2_rows.jsonl")
+    parser.add_argument("--out_grpo_prompts_jsonl", type=Path, default=local_data / "track2_v2/stage2_v2_prompts_600.jsonl")
+    parser.add_argument("--wc_filter_cache", type=Path, default=local_data / "track2_v2/wc_v2_sft_filter_cache.jsonl")
+    parser.add_argument("--manifest", type=Path, default=repo_root / "projects/sessionwiki_jev/train_corpus_v2_manifest.json")
     parser.add_argument("--no-nebius", action="store_true")
     parser.add_argument("--no-wc-filter", action="store_true")
     args = parser.parse_args()

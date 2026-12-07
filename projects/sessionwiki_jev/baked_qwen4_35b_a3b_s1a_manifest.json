@@ -20,5 +20,5 @@
   "packed_val_rows": 124,
   "total_packed_train_tokens": 49419014,
   "packing_efficiency": 0.9902,
-  "dataset_dir": "/home/phil/halo-competition/local_data/track2_baked_qwen4/data_qwen4_35b_a3b_s1a"
+  "dataset_dir": "<LOCAL_WORKSPACE>/local_data/track2_baked_qwen4/data_qwen4_35b_a3b_s1a"
 }

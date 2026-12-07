@@ -446,9 +446,10 @@ def build_raw_splits(
 
 
 def main() -> None:
+    local_data = Path(__file__).resolve().parents[3] / "local_data"
     parser = argparse.ArgumentParser(description="Build model-agnostic Track 2 raw splits")
-    parser.add_argument("--workspaces_dir", type=Path, default=Path("/home/phil/halo-competition/local_data/track2_workspaces"))
-    parser.add_argument("--out_dir", type=Path, default=Path("/home/phil/halo-competition/local_data/track2_raw_s1a"))
+    parser.add_argument("--workspaces_dir", type=Path, default=local_data / "track2_workspaces")
+    parser.add_argument("--out_dir", type=Path, default=local_data / "track2_raw_s1a")
     parser.add_argument("--verbalizer", type=Path, default=Path("projects/sessionwiki_jev/verbalizer.json"))
     parser.add_argument("--report_dir", type=Path, default=Path("projects/sessionwiki_jev"))
     args = parser.parse_args()

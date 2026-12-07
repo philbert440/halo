@@ -70,7 +70,7 @@
     "quarantined_none": 0
   },
   "grpo_prompts_meta": {
-    "out_jsonl": "/home/phil/halo-competition/local_data/track2_v2/stage2_v2_prompts_600.jsonl",
+    "out_jsonl": "<LOCAL_WORKSPACE>/local_data/track2_v2/stage2_v2_prompts_600.jsonl",
     "total_prompts": 572,
     "mode_counts": {
       "summarize": 143,

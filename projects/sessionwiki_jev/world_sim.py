@@ -413,11 +413,12 @@ def generate_all(out_dir: Path, seed: int = 20261204) -> dict[str, Any]:
 
 
 def main() -> None:
+    local_data = Path(__file__).resolve().parents[3] / "local_data"
     parser = argparse.ArgumentParser(description="Clean-room Track 2 WorldState simulator")
     parser.add_argument(
         "--out_dir",
         type=Path,
-        default=Path("/home/phil/halo-competition/local_data/track2_workspaces"),
+        default=local_data / "track2_workspaces",
     )
     parser.add_argument("--seed", type=int, default=20261204)
     args = parser.parse_args()

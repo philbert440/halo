@@ -461,16 +461,17 @@ def run_self_test(model_id: str, workspaces_dir: Path, raw_s1a_dir: Path, verbal
 
 def main() -> None:
     repo_root = Path(__file__).resolve().parents[2]
+    local_data = Path(__file__).resolve().parents[3] / "local_data"
     parser = argparse.ArgumentParser(description="Bake Track 2 Stage 1b SessionWiki-JEV dataset")
     parser.add_argument("--self-test", action="store_true")
     parser.add_argument("--model_id", default="Qwen/Qwen4-35B-A3B")
-    parser.add_argument("--workspaces_dir", type=Path, default=Path("/home/phil/halo-competition/local_data/track2_workspaces"))
-    parser.add_argument("--raw_s1a_dir", type=Path, default=Path("/home/phil/halo-competition/local_data/track2_raw_s1a"))
+    parser.add_argument("--workspaces_dir", type=Path, default=local_data / "track2_workspaces")
+    parser.add_argument("--raw_s1a_dir", type=Path, default=local_data / "track2_raw_s1a")
     parser.add_argument("--verbalizer", type=Path, default=repo_root / "projects/sessionwiki_jev/verbalizer.json")
     parser.add_argument(
         "--out_dir",
         type=Path,
-        default=Path("/home/phil/halo-competition/local_data/track2_baked_qwen4/data_qwen4_35b_a3b_s1b"),
+        default=local_data / "track2_baked_qwen4/data_qwen4_35b_a3b_s1b",
     )
     parser.add_argument(
         "--report",

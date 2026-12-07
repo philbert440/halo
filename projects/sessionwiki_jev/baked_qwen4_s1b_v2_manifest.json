@@ -60,7 +60,7 @@
   "packing_efficiency": 0.9987,
   "zero_canary_leaks_verified": true,
   "zero_eval_overlap_verified": true,
-  "dataset_dir": "/home/phil/halo-competition/local_data/track2_v2/baked_s1b_v2_16k",
+  "dataset_dir": "<LOCAL_WORKSPACE>/local_data/track2_v2/baked_s1b_v2_16k",
   "bucket_upload": {
     "bucket_id": "philbert440/halo-runs",
     "prefix": "track2_v2/baked_s1b_v2_16k",

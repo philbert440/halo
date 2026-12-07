@@ -25,5 +25,5 @@
   "decontam_removed": 0,
   "zero_canary_leaks_verified": true,
   "zero_eval_overlap_verified": true,
-  "dataset_dir": "/home/phil/halo-competition/local_data/track2_baked_qwen4/data_qwen4_35b_a3b_s1b"
+  "dataset_dir": "<LOCAL_WORKSPACE>/local_data/track2_baked_qwen4/data_qwen4_35b_a3b_s1b"
 }

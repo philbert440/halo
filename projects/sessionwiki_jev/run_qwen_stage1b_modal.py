@@ -658,7 +658,7 @@ def main(
     eval_scorer_src = (repo_root / "projects/sessionwiki_jev/eval_scorer.py").read_text(encoding="utf-8")
 
     # Select 6 cal_200 workspaces as fast non-eval generative smoke probe (zero locked_eval/oss_eval!)
-    cal_ws_path = Path("/home/phil/halo-competition/local_data/track2_workspaces/cal_200.jsonl")
+    cal_ws_path = repo_root.parent / "local_data/track2_workspaces/cal_200.jsonl"
     probe_lines = [l for l in cal_ws_path.read_text(encoding="utf-8").splitlines() if l.strip()][:6]
 
     report = run_stage1b_b200.remote(

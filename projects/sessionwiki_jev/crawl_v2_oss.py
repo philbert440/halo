@@ -431,13 +431,15 @@ def run_self_test(cached_docs_jsonl: Path) -> dict[str, Any]:
 
 
 def main() -> None:
+    repo_root = Path(__file__).resolve().parents[2]
+    local_data = Path(__file__).resolve().parents[3] / "local_data"
     parser = argparse.ArgumentParser(description="Expanded permissive OSS doc crawler for Track 2 v2")
     parser.add_argument("--self-test", action="store_true")
-    parser.add_argument("--cached_docs_jsonl", type=Path, default=Path("/home/phil/halo-competition/local_data/oss_grounding/oss_docs_2026.jsonl"))
-    parser.add_argument("--out_train_jsonl", type=Path, default=Path("/home/phil/halo-competition/local_data/track2_v2/oss_docs_train_v2.jsonl"))
-    parser.add_argument("--out_eval_jsonl", type=Path, default=Path("/home/phil/halo-competition/local_data/track2_v2/oss_docs_eval_v2.jsonl"))
-    parser.add_argument("--url_cache_json", type=Path, default=Path("/home/phil/halo-competition/local_data/track2_v2/tavily_urls_v2.json"))
-    parser.add_argument("--manifest", type=Path, default=Path("/home/phil/halo-competition/wt-ft-hf/projects/sessionwiki_jev/oss_v2_crawl_manifest.json"))
+    parser.add_argument("--cached_docs_jsonl", type=Path, default=local_data / "oss_grounding/oss_docs_2026.jsonl")
+    parser.add_argument("--out_train_jsonl", type=Path, default=local_data / "track2_v2/oss_docs_train_v2.jsonl")
+    parser.add_argument("--out_eval_jsonl", type=Path, default=local_data / "track2_v2/oss_docs_eval_v2.jsonl")
+    parser.add_argument("--url_cache_json", type=Path, default=local_data / "track2_v2/tavily_urls_v2.json")
+    parser.add_argument("--manifest", type=Path, default=repo_root / "projects/sessionwiki_jev/oss_v2_crawl_manifest.json")
     parser.add_argument("--target_eval_per_project", type=int, default=5)
     parser.add_argument("--target_train_per_project", type=int, default=5)
     parser.add_argument("--max_tavily_searches", type=int, default=200)

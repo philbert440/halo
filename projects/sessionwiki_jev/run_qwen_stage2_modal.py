@@ -714,8 +714,8 @@ def run_self_test() -> dict[str, Any]:
 def main(
     action: str = "train",
     base_rel: str = "track2_current_merged",
-    prompts_jsonl: str = "/home/phil/halo-competition/local_data/track2_s2/stage2_prompts_480.jsonl",
-    rollouts_out: str = "/home/phil/halo-competition/local_data/track2_s2/stage2_rollouts_qwen4_480.jsonl",
+    prompts_jsonl: str = "local_data/track2_s2/stage2_prompts_480.jsonl",
+    rollouts_out: str = "local_data/track2_s2/stage2_rollouts_qwen4_480.jsonl",
     bucket_grpo_ds_path: str = "buckets/philbert440/halo-runs/track2_s2_qwen4/grpo_s2_ds",
     cal_rel: str = "track2_raw_s1a/cal_qwen_5k.jsonl",
     canary_rel: str = "track2_raw_s1a/canary_qwen_200.jsonl",
@@ -737,18 +737,24 @@ def main(
 
     if action == "rollouts":
         check_modal_budget(extra_est_usd=4.0, require_zero_billed=True)
-        txt = generate_stage2_rollouts_b200.remote(base_rel, Path(prompts_jsonl).read_text(encoding="utf-8"), k_rollouts)
-        Path(rollouts_out).parent.mkdir(parents=True, exist_ok=True)
-        Path(rollouts_out).write_text(txt, encoding="utf-8")
+        p_in = Path(prompts_jsonl)
+        if not p_in.is_absolute() and not p_in.exists():
+            p_in = repo_root.parent / p_in
+        p_out = Path(rollouts_out)
+        if not p_out.is_absolute():
+            p_out = repo_root.parent / p_out
+        txt = generate_stage2_rollouts_b200.remote(base_rel, p_in.read_text(encoding="utf-8"), k_rollouts)
+        p_out.parent.mkdir(parents=True, exist_ok=True)
+        p_out.write_text(txt, encoding="utf-8")
         check_modal_budget(extra_est_usd=0.0, require_zero_billed=True)
-        print(json.dumps({"rollouts_out": rollouts_out, "rows": len(txt.splitlines())}, indent=2))
+        print(json.dumps({"rollouts_out": str(p_out), "rows": len(txt.splitlines())}, indent=2))
         return
 
     check_modal_budget(extra_est_usd=12.0, require_zero_billed=True)
     verb_str = (repo_root / "projects/sessionwiki_jev/verbalizer.json").read_text(encoding="utf-8")
     fit_cal_src = (repo_root / "projects/common/fit_jev_calibration.py").read_text(encoding="utf-8")
     eval_scorer_src = (repo_root / "projects/sessionwiki_jev/eval_scorer.py").read_text(encoding="utf-8")
-    cal_ws_path = Path("/home/phil/halo-competition/local_data/track2_workspaces/cal_200.jsonl")
+    cal_ws_path = repo_root.parent / "local_data/track2_workspaces/cal_200.jsonl"
     probe_lines = [l for l in cal_ws_path.read_text(encoding="utf-8").splitlines() if l.strip()][:6]
     report = run_stage2_grpo_b200.remote(
         base_rel=base_rel,

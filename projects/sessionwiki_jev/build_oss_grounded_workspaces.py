@@ -352,10 +352,12 @@ async def build_workspaces(
 
 
 def main() -> None:
+    repo_root = Path(__file__).resolve().parents[2]
+    local_data = Path(__file__).resolve().parents[3] / "local_data"
     parser = argparse.ArgumentParser(description="Build Firecrawl-grounded Track 2 multi-session workspaces")
-    parser.add_argument("--docs_jsonl", type=Path, default=Path("/home/phil/halo-competition/local_data/oss_grounding/oss_docs_2026.jsonl"))
-    parser.add_argument("--workspaces_dir", type=Path, default=Path("/home/phil/halo-competition/local_data/track2_workspaces"))
-    parser.add_argument("--manifest", type=Path, default=Path("/home/phil/halo-competition/wt-ft-hf/projects/sessionwiki_jev/oss_grounded_workspaces_manifest.json"))
+    parser.add_argument("--docs_jsonl", type=Path, default=local_data / "oss_grounding/oss_docs_2026.jsonl")
+    parser.add_argument("--workspaces_dir", type=Path, default=local_data / "track2_workspaces")
+    parser.add_argument("--manifest", type=Path, default=repo_root / "projects/sessionwiki_jev/oss_grounded_workspaces_manifest.json")
     parser.add_argument("--n_train", type=int, default=80)
     parser.add_argument("--n_eval", type=int, default=40)
     parser.add_argument("--max_usd", type=float, default=2.5)

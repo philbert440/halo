@@ -14,5 +14,5 @@
     "entity_state": 120
   },
   "eval_overlap_verified": 0,
-  "out_jsonl": "/home/phil/halo-competition/local_data/track2_s2/stage2_prompts_480.jsonl"
+  "out_jsonl": "<LOCAL_WORKSPACE>/local_data/track2_s2/stage2_prompts_480.jsonl"
 }

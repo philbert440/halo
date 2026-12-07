@@ -29,8 +29,8 @@
     "stale_contradiction_or_schema_drift": 15,
     "ungrounded_claims_or_tags": 5
   },
-  "out_no_wc_dir": "/home/rivet/halo-competition/local_data/track2_v2/grpo_v2_no_wc",
-  "out_with_wc_dir": "/home/rivet/halo-competition/local_data/track2_v2/grpo_v2_with_wc_v2",
+  "out_no_wc_dir": "<LOCAL_WORKSPACE>/local_data/track2_v2/grpo_v2_no_wc",
+  "out_with_wc_dir": "<LOCAL_WORKSPACE>/local_data/track2_v2/grpo_v2_with_wc_v2",
   "bucket_uploads": {
     "no_wc": {
       "bucket_id": "philbert440/halo-runs",

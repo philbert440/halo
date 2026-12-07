@@ -167,10 +167,11 @@ def run_self_test(workspaces_dir: Path) -> dict[str, Any]:
 
 def main() -> None:
     repo_root = Path(__file__).resolve().parents[2]
+    local_data = Path(__file__).resolve().parents[3] / "local_data"
     parser = argparse.ArgumentParser(description="Build Track 2 Stage 2 GRPO prompt suite")
     parser.add_argument("--self-test", action="store_true")
-    parser.add_argument("--workspaces_dir", type=Path, default=Path("/home/phil/halo-competition/local_data/track2_workspaces"))
-    parser.add_argument("--out_jsonl", type=Path, default=Path("/home/phil/halo-competition/local_data/track2_s2/stage2_prompts_240.jsonl"))
+    parser.add_argument("--workspaces_dir", type=Path, default=local_data / "track2_workspaces")
+    parser.add_argument("--out_jsonl", type=Path, default=local_data / "track2_s2/stage2_prompts_240.jsonl")
     parser.add_argument("--manifest", type=Path, default=repo_root / "projects/sessionwiki_jev/stage2_prompts_manifest.json")
     parser.add_argument("--limit_total", type=int, default=240)
     args = parser.parse_args()
