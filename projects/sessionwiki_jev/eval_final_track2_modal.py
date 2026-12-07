@@ -111,7 +111,7 @@ def paired_bootstrap_ci(
         "delta_mean": round(float(diffs.mean()), 4),
         "ci95_low": round(float(lo), 4),
         "ci95_high": round(float(hi), 4),
-        "gate_pass_ci_not_below_neg_2pct": bool(hi >= -0.02),
+        "gate_pass_ci_not_below_neg_2pct": bool(lo >= -0.02),
     }
 
 

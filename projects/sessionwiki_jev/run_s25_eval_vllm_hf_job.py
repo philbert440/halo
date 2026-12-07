@@ -565,8 +565,8 @@ def score_host_suite_bc(
 
     report = {
         "base_model": BASE_MODEL_ID,
-        "candidate_rel": "track2_v2/s25_unified_merged",
-        "stage_meta_rel": "track2_v2/s25_unified",
+        "candidate_rel": str(out_traces_jsonl.stem).replace("_eval_traces_redacted", ""),
+        "stage_meta_rel": "track2_v2",
         "runtime": "hf_jobs_h200_plus_host_cpu_scoring",
         "vision_frozen_identical": bool(stage25_rep["integrity"]["vision_frozen_identical"]),
         "vision_sha256": stage25_rep["integrity"]["vision_sha256"],

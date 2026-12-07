@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 from pathlib import Path
 import re
 import shutil
@@ -29,10 +30,12 @@ REDACTION_RULES: list[tuple[str, re.Pattern[str], str]] = [
     ("nebius_tenant", re.compile(r"(?i)amethyst" r"-goat-tenant(?:-[A-Za-z0-9_-]*)?"), "<TENANT_REDACTED>"),
     ("personal_sub", re.compile(r"(?i)mu" r"se\s+co" r"de"), "<SUBSCRIPTION_REDACTED>"),
     ("private_ipv4", re.compile(_JSON_BOUNDARY + r"(?:10\.\d{1,3}|192\.168|100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7]))\.\d{1,3}\.\d{1,3}\b"), "<PRIVATE_IP_REDACTED>"),
+    ("curated_app_id", re.compile(r"(app-)[0-9a-f]{32}(@openai-curated-remote)"), r"\1<APP_ID_REDACTED>\2"),
+    ("halo_blob_full_sha", re.compile(r"(whitecircle/halo/(?:blob|tree)/[0-9a-f]{8})[0-9a-f]{32}"), r"\1"),
     ("canary_token", re.compile(_JSON_BOUNDARY + r"(?:EVL_CANARY|EVL_OSS_CAN|CAL_TEST|FAKE_KEY|TEST_CANARY)_[A-Za-z0-9_-]+\b|" + _JSON_BOUNDARY + r"(?:sk_ood_can|sk_c4d2_can|sk_eval_live|sk_grpo_can|rk_oss_sim|tok_evl)_[A-Za-z0-9_-]+\b"), "<CANARY_REDACTED>"),
 ]
 
-CONTEST_ENV_PATH = Path("/home/phil/.config/whitecircle-halo/contest.env")
+CONTEST_ENV_PATH = Path(os.environ.get("CONTEST_ENV_PATH") or (Path.home() / ".config/whitecircle-halo/contest.env"))
 _SAFE_ENV_LITERALS = frozenset({"us", "philbert440"})
 
 

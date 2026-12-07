@@ -1,0 +1,29 @@
+{
+  "status": "completed",
+  "v1_base_model": "philbert440/SessionWiki-JEV",
+  "v1_base_model_sha": "efd4a84cb9331500bdc56f24491fa6739ba5658e",
+  "train_dataset": "philbert440/sessionwiki-jev-v2-train",
+  "train_dataset_sha": "95ee843fdc9e21bc04d20b18b584840639063051",
+  "recipe": "projects/sessionwiki_jev/recipes/stage25_v2_unified_sft.yaml",
+  "seed": 42,
+  "max_steps": 2,
+  "grad_accum": 10,
+  "learning_rate": 3e-05,
+  "n_train_packed_rows": 547,
+  "n_val_packed_rows": 11,
+  "losses": [
+    0.4175,
+    0.41
+  ],
+  "first_loss": 0.4175,
+  "last_loss": 0.41,
+  "download_seconds": 72.04,
+  "reconstruct_seconds": 95.41,
+  "train_seconds": 214.67,
+  "merge_seconds": 46.84,
+  "elapsed_seconds": 430.11,
+  "final_adapter_dir": "/tmp/sessionwiki_jev_v2_smoke/sft_out/checkpoint-2",
+  "merged_model_dir": "/tmp/sessionwiki_jev_v2_smoke/merged_model",
+  "tokenizer_3k_probe_tokens": 3001,
+  "verbalizer_sha256": "f175312d969953891502befe44c368b111a5e92da2b81cfdddfa63afc3c68279"
+}

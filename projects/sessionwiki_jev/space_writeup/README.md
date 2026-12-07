@@ -13,4 +13,4 @@ license: apache-2.0
 
 **Built for the White Circle Halo Post-Training Competition** (`ft-hf` track) — Team lead: `@philbert440`.
 
-Interactive technical writeup and benchmark report for `philbert440/SessionWiki-JEV-v2` (`Qwen/Qwen4-35B-A3B`).
+Interactive technical writeup and paired 3-seed benchmark report for `philbert440/SessionWiki-JEV-v2` (`Qwen/Qwen4-35B-A3B`).

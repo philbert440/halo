@@ -18,13 +18,17 @@
       ],
       "track2_code_links": [
         "projects/sessionwiki_jev/score_stage2_wc.py",
-        "projects/sessionwiki_jev/audit_track2_whitecircle.py"
+        "projects/sessionwiki_jev/score_stage2_v2_wc.py",
+        "projects/sessionwiki_jev/run_final_wc_v2_audit.py",
+        "projects/sessionwiki_jev/audit_track2_whitecircle.py",
+        "projects/sessionwiki_jev/whitecircle_v2.py"
       ]
     },
     "modal": {
       "official_track_id": "modal",
       "metered_usd": 183.9,
       "billed_usd": 0.0,
+      "credits_applied_usd": 180.27,
       "track1_code_links": [
         "projects/inkling_jev/eval_final_modal_b200.py",
         "projects/inkling_jev/modal_serve_api.py",
@@ -34,7 +38,9 @@
         "projects/sessionwiki_jev/run_qwen4_stage0_modal.py",
         "projects/sessionwiki_jev/run_qwen_stage1a_modal.py",
         "projects/sessionwiki_jev/run_qwen_stage1b_modal.py",
+        "projects/sessionwiki_jev/run_qwen_stage1b_v2_modal.py",
         "projects/sessionwiki_jev/run_qwen_stage2_modal.py",
+        "projects/sessionwiki_jev/score_stage2_v2_wc.py",
         "projects/sessionwiki_jev/eval_final_track2_modal.py"
       ]
     },
@@ -44,7 +50,9 @@
       "input_tokens": 4331422,
       "output_tokens": 1933783,
       "est_usd": 7.527,
+      "track2_v2_generation_usd": 2.7008,
       "tavily_plan_usage": 115,
+      "tavily_v2_searches": 66,
       "tavily_paygo_usage": 0,
       "track1_code_links": [
         "projects/inkling_jev/bake_stage1b.py",
@@ -54,23 +62,28 @@
       ],
       "track2_code_links": [
         "projects/sessionwiki_jev/enrich_nebius.py",
-        "projects/sessionwiki_jev/build_oss_grounded_workspaces.py"
+        "projects/sessionwiki_jev/build_oss_grounded_workspaces.py",
+        "projects/sessionwiki_jev/build_v2_workspaces.py",
+        "projects/sessionwiki_jev/crawl_v2_oss.py"
       ]
     },
     "firecrawl": {
       "official_track_id": "firecrawl",
       "credits_used_tracked": 313,
+      "track2_v2_credits_used": 232,
       "remaining_credits": 10712,
       "track1_code_links": [
         "projects/common/crawl_oss_grounding.py"
       ],
       "track2_code_links": [
-        "projects/common/crawl_oss_grounding.py"
+        "projects/sessionwiki_jev/crawl_v2_oss.py",
+        "projects/sessionwiki_jev/oss_v2_crawl_manifest.json"
       ]
     },
     "openrouter": {
       "official_track_id": "openrouter",
       "spend_usd": 1.3894,
+      "track2_v2_judge_usd": 0.2091,
       "track1_code_links": [
         "projects/common/openrouter_judge.py"
       ],
@@ -89,7 +102,7 @@
         "openrouter"
       ],
       "partner_used_yaml": "White Circle (8152 checks, $20.38), Modal B200 ($183.90 shared metered, $0 billed), Nebius Token Factory + Tavily (4739 TF calls, $7.53; 115 Tavily searches), Firecrawl (313 credits), OpenRouter ($1.39)",
-      "platforms_used_markdown": "### Platforms used (ft-inkling)\n\n- **White Circle Guard (`white-circle`):** 8152 API policy checks tracked ($20.3800 est.; credit pool $499.9975); code: projects/inkling_jev/audit_eval_whitecircle.py, projects/inkling_jev/score_stage2_rewards.py, projects/inkling_jev/modal_serve_api.py.\n- **Modal B200 (`modal`):** $183.90 total metered across shared account ($0.00 billed; $230 free credit pool); code: projects/inkling_jev/eval_final_modal_b200.py, projects/inkling_jev/modal_serve_api.py, projects/inkling_jev/publish_hf_track1_modal.py.\n- **Nebius Token Factory + Tavily (`nebius`):** 4739 Token Factory calls (4,331,422 in / 1,933,783 out tokens, $7.5270 est.) paired with 115 Tavily searches (paygo_usage=0); code: projects/inkling_jev/bake_stage1b.py, projects/inkling_jev/build_oss_ood_eval.py, projects/inkling_jev/build_tavily_nebius_eval_120.py, projects/inkling_jev/run_nebius_paired_judge.py.\n- **Firecrawl (`firecrawl`):** 313 OSS markdown scrape credits tracked; code: projects/common/crawl_oss_grounding.py.\n- **OpenRouter (`openrouter`):** $1.3894 cumulative cross-family blind evaluation & judging ($15 capped grant); code: projects/common/openrouter_judge.py.\n- **Hugging Face Jobs (`hf`, non-partner compute telemetry):** $127.16 cumulative ($150 free compute grant; $0.00 billed)."
+      "platforms_used_markdown": "### Platforms used (ft-inkling)\n\n- **White Circle Guard (`white-circle`):** 8152 API policy checks tracked ($20.3800 est.; shared across tracks; credit pool $499.9975); code: projects/inkling_jev/audit_eval_whitecircle.py, projects/inkling_jev/score_stage2_rewards.py, projects/inkling_jev/modal_serve_api.py.\n- **Modal B200 (`modal`):** $183.90 total metered across shared account ($180.27 credits applied, $0.00 billed); code: projects/inkling_jev/eval_final_modal_b200.py, projects/inkling_jev/modal_serve_api.py, projects/inkling_jev/publish_hf_track1_modal.py.\n- **Nebius Token Factory + Tavily (`nebius`):** 4739 Token Factory calls (4,331,422 in / 1,933,783 out tokens, $7.5270 est. shared) paired with 115 Tavily searches (paygo_usage=0); code: projects/inkling_jev/bake_stage1b.py, projects/inkling_jev/build_oss_ood_eval.py, projects/inkling_jev/build_tavily_nebius_eval_120.py, projects/inkling_jev/run_nebius_paired_judge.py.\n- **Firecrawl (`firecrawl`):** 313 OSS markdown scrape credits tracked (shared across tracks); code: projects/common/crawl_oss_grounding.py.\n- **OpenRouter (`openrouter`):** $1.3894 cumulative cross-family blind evaluation & judging ($15 capped grant); code: projects/common/openrouter_judge.py.\n- **Hugging Face Jobs (`hf`, non-partner compute telemetry):** $134.38 cumulative (42 H200 jobs; $0.00 billed)."
     },
     "ft-hf": {
       "partner_tracks": [
@@ -99,8 +112,8 @@
         "firecrawl",
         "openrouter"
       ],
-      "partner_used_yaml": "White Circle (8152 checks, $20.38), Modal B200 ($183.90 shared metered, $0 billed), Nebius Token Factory + Tavily (4739 TF calls, $7.53; 115 Tavily searches), Firecrawl (313 credits), OpenRouter ($1.39)",
-      "platforms_used_markdown": "### Platforms used (ft-hf)\n\n- **White Circle Guard (`white-circle`):** 8152 API policy checks tracked ($20.3800 est.; credit pool $499.9975); code: projects/sessionwiki_jev/score_stage2_wc.py, projects/sessionwiki_jev/audit_track2_whitecircle.py.\n- **Modal B200 (`modal`):** $183.90 total metered across shared account ($0.00 billed; $230 free credit pool); code: projects/sessionwiki_jev/run_qwen4_stage0_modal.py, projects/sessionwiki_jev/run_qwen_stage1a_modal.py, projects/sessionwiki_jev/run_qwen_stage1b_modal.py, projects/sessionwiki_jev/run_qwen_stage2_modal.py, projects/sessionwiki_jev/eval_final_track2_modal.py.\n- **Nebius Token Factory + Tavily (`nebius`):** 4739 Token Factory calls (4,331,422 in / 1,933,783 out tokens, $7.5270 est.) paired with 115 Tavily searches (paygo_usage=0); code: projects/sessionwiki_jev/enrich_nebius.py, projects/sessionwiki_jev/build_oss_grounded_workspaces.py.\n- **Firecrawl (`firecrawl`):** 313 OSS markdown scrape credits tracked; code: projects/common/crawl_oss_grounding.py.\n- **OpenRouter (`openrouter`):** $1.3894 cumulative cross-family blind evaluation & judging ($15 capped grant); code: projects/common/openrouter_judge.py.\n- **Hugging Face Jobs (`hf`, non-partner compute telemetry):** $127.16 cumulative ($150 free compute grant; $0.00 billed)."
+      "partner_used_yaml": "White Circle (SFT filter + GRPO reward + 760-trace audit; 8152 shared checks, $20.38), Modal B200 (Stage 0/1a/1b/2 on 1x B200; $183.90 shared metered, $0 billed), Nebius Token Factory + Tavily (OSS workspace synthesis/verification, $2.70 Track 2 v2 / $7.53 shared across 4739 TF calls + 115 Tavily searches, 0 paygo), Firecrawl (232 credits Track 2 v2 OSS docs / 313 shared credits), OpenRouter ($0.21 Track 2 v2 3-family judge / $1.39 shared)",
+      "platforms_used_markdown": "### Platforms used (ft-hf)\n\nAccount-wide credit pools are shared with `ft-inkling`; Track 2 (`ft-hf`) attribution and workloads are detailed below (`$0.00` billed everywhere):\n\n- **White Circle Guard (`white-circle`):** Live 5-policy SFT trace filtering (`2,107 -> 2,098` rows), Stage 2 GRPO reward ablations (`grpo_wc_v1`/`v2`), and final `760`-trace audit (`0.9789` overall, `0/120` Realworld flags). Shared account total with `ft-inkling`: `8,152` API checks (`$20.38` est. against `$499.9975` pool); code: projects/sessionwiki_jev/score_stage2_wc.py, projects/sessionwiki_jev/score_stage2_v2_wc.py, projects/sessionwiki_jev/run_final_wc_v2_audit.py, projects/sessionwiki_jev/audit_track2_whitecircle.py, projects/sessionwiki_jev/whitecircle_v2.py.\n- **Modal B200 (`modal`):** Ran Track 2 Stage 0 compatibility probe, Stage 1a, Stage 1b v1/v2 SFT (`1x B200`), Stage 2 GRPO ablations (`1x B200`), and intermediate evals (stopped prior to Stage 2.5). Shared account total with `ft-inkling`: `$183.90` metered (`$180.27` credits applied, `$0.00` billed); code: projects/sessionwiki_jev/run_qwen4_stage0_modal.py, projects/sessionwiki_jev/run_qwen_stage1a_modal.py, projects/sessionwiki_jev/run_qwen_stage1b_modal.py, projects/sessionwiki_jev/run_qwen_stage1b_v2_modal.py, projects/sessionwiki_jev/run_qwen_stage2_modal.py, projects/sessionwiki_jev/score_stage2_v2_wc.py, projects/sessionwiki_jev/eval_final_track2_modal.py.\n- **Nebius Token Factory + Tavily (`nebius`):** Drafted & verified clean-room OSS-grounded transcripts (`DeepSeek-V4.1-Flash-1017` + `GLM-5.4`; `$2.557` on 660 train workspaces + `$0.1438` on Realworld-120 + v1 enrichment) paired with `66` Track 2 v2 Tavily searches (`crawl_v2_oss.py`). Shared account total with `ft-inkling`: `4,739` Token Factory calls (`4,331,422` in / `1,933,783` out, `$7.5270` est.) and `115` Tavily searches (`paygo_usage=0`); code: projects/sessionwiki_jev/enrich_nebius.py, projects/sessionwiki_jev/build_oss_grounded_workspaces.py, projects/sessionwiki_jev/build_v2_workspaces.py, projects/sessionwiki_jev/crawl_v2_oss.py.\n- **Firecrawl (`firecrawl`):** Scraped `230` licensed OSS release/doc pages for disjoint train (`43` repos, `216` docs) and eval (`15` repos, `75` docs) workspaces using `232` Track 2 v2 credits (`oss_v2_crawl_manifest.json`; `313` cumulative shared with `ft-inkling`, `10712` remaining); code: projects/sessionwiki_jev/crawl_v2_oss.py, projects/sessionwiki_jev/oss_v2_crawl_manifest.json.\n- **OpenRouter (`openrouter`):** Ran non-Qwen 3-family blind pairwise judging on `n=120` prompts (`gpt-5.6-luna-pro`, `deepseek-v4.1-flash-1017`, `claude-haiku-5.5`; `$0.2091` on `track2_v2_openrouter_judge_report.json` plus v1 audit; `$1.3894` cumulative shared with `ft-inkling` under `$12.00` cap / `$15.00` grant); code: projects/common/openrouter_judge.py.\n- **Hugging Face Jobs (`hf`, non-partner compute telemetry):** Executed Stage 2.5 `s25_v2_unified` H200 training (`112` steps, `lr=3.0e-5`), `s25_v3` ablation, full/paired 3-seed evals, and Hub-only training smoke reproduction (`$134.38 / $140.00` free compute grant across `42` shared H200 jobs, `$0.00` billed)."
     }
   },
   "billing_zero_verified": true

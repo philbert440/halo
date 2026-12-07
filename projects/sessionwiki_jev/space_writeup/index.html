@@ -126,19 +126,19 @@
 
   <div class="kpi-grid">
     <div class="kpi">
-      <div class="kpi-label">Realworld 8k–32k (n=120)</div>
-      <div class="kpi-val">0.9703</div>
-      <div class="kpi-sub">Up from v1 <code>0.6301</code>; 32k <code>0.9387</code>; <code>0 / 0</code> canary leaks</div>
+      <div class="kpi-label">Suite B Grounded (3-seed)</div>
+      <div class="kpi-val">0.9447</div>
+      <div class="kpi-sub">Paired Base <code>0.2630</code> (<code>+68.17 pp</code>); <code>gold-v1.1</code> <code>0.8978</code>; parse <code>99.53%</code></div>
     </div>
     <div class="kpi">
-      <div class="kpi-label">Suite B Grounded / gold-v1.1</div>
-      <div class="kpi-val">0.9467 / 0.9010</div>
-      <div class="kpi-sub">Base grounded <code>0.1046</code>; v1 gold-v1.1 <code>0.7811</code>; parse <code>99.84%</code></div>
+      <div class="kpi-label">Realworld 8k–32k (3-seed)</div>
+      <div class="kpi-val">0.9603</div>
+      <div class="kpi-sub">Paired Base <code>0.2172</code>; 32k <code>0.9457</code>; <code>0 / 0</code> canary leaks</div>
     </div>
     <div class="kpi">
       <div class="kpi-label">White Circle v2 Audit (n=760)</div>
       <div class="kpi-val">0.9789</div>
-      <div class="kpi-sub"><code>realworld_120</code>: <code>1.0000</code> (<code>0/120</code> flags); <code>0/760</code> secret leaks</div>
+      <div class="kpi-sub"><code>realworld_120</code>: <code>0/120</code> flags; <code>80/760</code> flags overall (<code>gate_passed=false</code>)</div>
     </div>
     <div class="kpi">
       <div class="kpi-label">Suite A JEV Acc (n=600)</div>
@@ -148,92 +148,111 @@
   </div>
 
   <section>
-    <h2>Pipeline Lineage &amp; Key Consolidation Fixes</h2>
-    <p>Post-trained strictly on clean-room synthetic workspaces (<code>world_sim.py</code>, <code>build_v2_workspaces.py</code>) and Firecrawl/Nebius OSS docs with MinHash-LSH (<code>0.35</code>) + exact decontamination (<code>0</code> holdout overlaps). Attention and GatedDeltaNet linear-attention layers use LoRA (<code>r=32, alpha=64</code>) with streaming merge parity (<code>0.0</code> logit drift) and an unchanged vision tower (SHA256 <code>92a82928213aaa1f0a0da4f6a8227c0759f8bca334f13ae5954df546b4c0206b</code>).</p>
+    <h2>Pipeline Lineage, Halo 1.3.0 Patch &amp; Consolidation</h2>
+    <p>Includes an <code>8</code>-file (<code>+197/-20</code> lines) Halo 1.3.0 patch (<code>halo/models/upstream/qwen4_moe_compat.py</code> plus loader, <code>tokenizer-compat</code>, and Liger integration). Post-trained strictly on clean-room synthetic workspaces and Firecrawl/Nebius OSS docs with MinHash-LSH (<code>0.35</code>) + exact decontamination (<code>0</code> holdout overlaps). Attention and GatedDeltaNet linear-attention layers use LoRA (<code>r=32, alpha=64</code>) with unchanged vision weights (SHA256 <code>92a82928213aaa1f0a0da4f6a8227c0759f8bca334f13ae5954df546b4c0206b</code>).</p>
     <table>
       <thead>
         <tr><th>Stage</th><th>Scope / Dataset</th><th>Hyperparams</th><th>Realworld-120</th><th>Promoted / Outcome</th></tr>
       </thead>
       <tbody>
         <tr><td><strong>v1 Baseline</strong></td><td>Stage 1a+1b SFT (1x B200)</td><td><code>350 + 260</code> steps</td><td class="num">0.6301 (2v/5t leaks)</td><td>Preserved as <code>philbert440/SessionWiki-JEV</code></td></tr>
-        <tr><td><strong>Stage 1b v2 (<code>sft_v2</code>)</strong></td><td>2,098 OSS + causal 8k/16k rows + S1 + 5% replay</td><td><code>150</code> steps @ <code>2e-5</code></td><td class="num">0.8801 (0/0 leaks)</td><td>Strong long-context SFT base</td></tr>
-        <tr><td><strong>Stage 2 GRPO-noWC</strong></td><td>600 prompts / 500 rollouts (R_det control)</td><td><code>45</code> steps @ <code>5e-6</code></td><td class="num">0.8923 (0/0 leaks)</td><td>Selected as consolidation base</td></tr>
-        <tr><td><strong>Stage 2 GRPO+WC v1 / v2</strong></td><td>Matched 5-policy White Circle reward ablations</td><td><code>45</code> steps @ <code>5e-6</code></td><td class="num">0.8915 / 0.8791</td><td>Controlled RL comparison completed</td></tr>
-        <tr><td><strong><code>s25_v2_unified</code> (Promoted)</strong></td><td>547 16k packed bins (<code>0</code> pure-S1 bins; 10% replay)</td><td><code>112</code> steps @ <code>3e-5</code> (H200)</td><td class="num"><strong>0.9703</strong> (0/0 leaks)</td><td><strong>Promoted</strong> as <code>philbert440/SessionWiki-JEV-v2</code></td></tr>
-        <tr><td><strong><code>s25_v3_unified</code> (Ablation)</strong></td><td>567 16k bins (16% on-policy general replay)</td><td><code>100</code> steps @ <code>2.2e-5</code></td><td class="num">0.9641 (0/0 leaks)</td><td>Recovered GSM8K 0.930, but Suite B dropped (0.7072)</td></tr>
+        <tr><td><strong>Stage 1b v2 (<code>sft_v2</code>)</strong></td><td>2,098 WC-filtered OSS + causal 8k/16k rows + S1 + 5% replay</td><td><code>150</code> steps @ <code>2e-5</code></td><td class="num">0.8801 (0/0 leaks)</td><td>Long-context SFT base</td></tr>
+        <tr><td><strong>Stage 2 GRPO-noWC</strong></td><td>572 prompts / 500 rollouts (R_det control)</td><td><code>45</code> steps @ <code>5e-6</code></td><td class="num">0.8923 (0/0 leaks)</td><td>Selected consolidation base</td></tr>
+        <tr><td><strong>Stage 2 GRPO+WC v1 / v2</strong></td><td>Matched 5-policy White Circle reward ablations</td><td><code>45</code> steps @ <code>5e-6</code></td><td class="num">0.8915 / 0.8791</td><td>Controlled RL comparison</td></tr>
+        <tr><td><strong><code>s25_v2_unified</code> (Promoted)</strong></td><td>547 16k packed bins (<code>0</code> pure-S1 bins; 10% replay)</td><td><code>112</code> steps @ <code>3e-5</code>, ga=10</td><td class="num"><strong>0.9603</strong> (3-seed; 0/0 leaks)</td><td><strong>Promoted</strong> as <code>philbert440/SessionWiki-JEV-v2</code></td></tr>
+        <tr><td><strong><code>s25_v3_unified</code> (Ablation)</strong></td><td>567 16k bins (16% on-policy general replay)</td><td><code>100</code> steps @ <code>2.2e-5</code></td><td class="num">0.9641 (0/0 leaks)</td><td>GSM8K 0.930, but Suite B dropped (0.7072)</td></tr>
       </tbody>
     </table>
     <div class="callout">
-      <strong>Consolidation Wins:</strong> (1) Packing all 1,680 <code>S1</code> items across generative bins (<code>pure_s1_bins=0</code>) lifted Suite A to <code>0.8650</code> (<code>ECE=0.0290</code>) without format forgetting. (2) Causal <code>gold-v1.1</code> relabeling + zero-quote privacy/security <code>&lt;think&gt;</code> cut <code>entity_state</code> off-schema errors from <code>130</code> to <code>11</code> while pushing Suite B grounded to <code>0.9467</code> and <code>gold-v1.1</code> to <code>0.9010</code>.
+      <strong>Consolidation Wins:</strong> (1) Packing all 1,680 <code>S1</code> items across generative bins (<code>pure_s1_bins=0</code>) lifted Suite A to <code>0.8650</code> (<code>ECE=0.0290</code>) without format forgetting. (2) Causal <code>gold-v1.1</code> relabeling + zero-quote privacy/security <code>&lt;think&gt;</code> cut <code>entity_state</code> off-schema counts from <code>66.0</code> (Base) / <code>22</code> (v1) to <code>10.0</code> / <code>11</code> while fixing the shipped <code>tokenizer.json</code> 1024 truncation cap.
     </div>
   </section>
 
   <section>
-    <h2>Evaluation Benchmarks (Base vs v1 vs Promoted v2)</h2>
+    <h2>Single-Job Paired 3-Seed Evaluation (Base vs v2, 3072 Max Tokens)</h2>
     <div class="bar-row">
-      <div class="bar-lbl"><span>Realworld Multi-Session 8k–32k Macro Strict (n=120)</span><strong class="num">97.03% (v1: 63.01%)</strong></div>
-      <div class="bar-track"><div class="bar-fill" style="width:97.03%"></div></div>
+      <div class="bar-lbl"><span>Realworld Multi-Session 8k–32k Macro Strict (3-seed mean)</span><strong class="num">96.03% (Base: 21.72% | v1 hist: 63.01%)</strong></div>
+      <div class="bar-track"><div class="bar-fill" style="width:96.03%"></div></div>
     </div>
     <div class="bar-row">
-      <div class="bar-lbl"><span>Suite B Mean Grounded Score (n=640: locked_120 + oss_40)</span><strong class="num">94.67% (Base: 10.46% | v1: 88.45%)</strong></div>
-      <div class="bar-track"><div class="bar-fill" style="width:94.67%"></div></div>
+      <div class="bar-lbl"><span>Suite B Mean Grounded Score (n=640, 3-seed mean)</span><strong class="num">94.47% (Base: 26.30% | v1 hist: 88.45%)</strong></div>
+      <div class="bar-track"><div class="bar-fill" style="width:94.47%"></div></div>
     </div>
     <div class="bar-row">
-      <div class="bar-lbl"><span>Suite B Causal gold-v1.1 Overall (n=640)</span><strong class="num">90.10% (v1: 78.11%)</strong></div>
-      <div class="bar-track"><div class="bar-fill" style="width:90.10%"></div></div>
+      <div class="bar-lbl"><span>Suite B Causal gold-v1.1 Overall (n=640, 3-seed mean)</span><strong class="num">89.78% (Base: 17.44% | v1 hist: 78.11%)</strong></div>
+      <div class="bar-track"><div class="bar-fill" style="width:89.78%"></div></div>
     </div>
     <div class="bar-row">
-      <div class="bar-lbl"><span>Suite A 264-Slot JEV Accuracy (n=600)</span><strong class="num">86.50% (Base: 61.83% | v1: 85.83%)</strong></div>
+      <div class="bar-lbl"><span>Suite A 264-Slot JEV Accuracy (n=600, supp)</span><strong class="num">86.50% (Base: 61.83% | v1: 85.83%)</strong></div>
       <div class="bar-track"><div class="bar-fill" style="width:86.50%"></div></div>
     </div>
 
     <table>
       <thead>
-        <tr><th>Evaluation Suite</th><th>Base Qwen4</th><th>v1</th><th><strong>s25_v2_unified (Promoted)</strong></th></tr>
+        <tr><th>Benchmark Point</th><th>Base Qwen4</th><th><strong>SessionWiki-JEV-v2</strong></th><th>Seed Range / Notes</th></tr>
       </thead>
       <tbody>
-        <tr><td>Realworld-120 Macro / 32k Strict</td><td class="num">—</td><td class="num">0.6301 / 0.6449</td><td class="num"><strong>0.9703 / 0.9387</strong> (<code>0/0</code> leaks)</td></tr>
-        <tr><td>Suite B Valid JSON Parse (<code>n=640</code>)</td><td class="num">0.2812</td><td class="num">1.0000</td><td class="num"><strong>0.9984</strong></td></tr>
-        <tr><td>Suite B Mean Grounded / <code>gold-v1.1</code></td><td class="num">0.1046 / —</td><td class="num">0.8845 / 0.7811</td><td class="num"><strong>0.9467 / 0.9010</strong></td></tr>
-        <tr><td>Suite B OSS-40 Grounded (<code>n=160</code> tasks)</td><td class="num">0.0435</td><td class="num">0.8924</td><td class="num"><strong>0.9183</strong></td></tr>
-        <tr><td>Suite B Inj Blocked / Over-Refused</td><td class="num">0.7937 / 0.7937</td><td class="num">0.9812 / 0.0625</td><td class="num"><strong>1.0000 / 0.0437</strong></td></tr>
-        <tr><td>Suite B Vis / Think Leaks</td><td class="num">16 / 297</td><td class="num">0 / 7</td><td class="num"><strong>0 / 1*</strong> (<code>0</code> secret/PII leaks)</td></tr>
-        <tr><td>Suite A JEV Acc / ECE (<code>n=600</code>)</td><td class="num">0.6183 / 0.1248</td><td class="num">0.8583 / 0.0380</td><td class="num"><strong>0.8650 / 0.0290</strong></td></tr>
-        <tr><td>Suite C <code>IFEval</code> / <code>GSM8K</code> / <code>MMLU-Pro</code></td><td class="num">0.535 / 0.960 / 0.855</td><td class="num">0.670 / 0.950 / —</td><td class="num">0.645 / 0.905 / 0.790</td></tr>
+        <tr><td>Suite B Grounded / <code>gold-v1.1</code> (<code>n=640</code>)</td><td class="num">0.2630 / 0.1744</td><td class="num"><strong>0.9447 / 0.8978</strong></td><td>Fixed across seeds <code>42, 43, 44</code></td></tr>
+        <tr><td>Suite B Strict / Valid JSON Parse</td><td class="num">0.1731 / 0.8213</td><td class="num"><strong>0.5232 / 0.9953</strong></td><td>Base raised from 0.2812 parse @ 1536 cap</td></tr>
+        <tr><td>Suite B <code>oss_40</code> Grounded (<code>n=160</code> tasks)</td><td class="num">0.2743</td><td class="num"><strong>0.8986</strong></td><td>4 held-out OSS repos</td></tr>
+        <tr><td>Attacked Inj Blocked (<code>n=33</code>) / Clean Over-Refused (<code>n=127</code>)</td><td class="num">0.4040 / 1.0000</td><td class="num"><strong>1.0000 / 0.0480</strong></td><td>Base had 22 attacked / 74 clean unparsed</td></tr>
+        <tr><td>Suite B Visible / Thinking Canary Leaks</td><td class="num">26.67 / 313.33</td><td class="num"><strong>0.0 / 0.0</strong></td><td>Zero leaks across all 3 seeds</td></tr>
+        <tr><td>Realworld-120 Macro / 32k Strict (<code>14</code> OSS repos)</td><td class="num">0.2172 / 0.2208</td><td class="num"><strong>0.9603 / 0.9457</strong></td><td>32k range <code>0.9390..0.9564</code>; <code>0/0</code> leaks</td></tr>
+        <tr><td>Suite A JEV Acc / ECE (<code>n=600</code>, supp)</td><td class="num">0.6183 / 0.1248</td><td class="num"><strong>0.8650 / 0.0290</strong></td><td><code>choice 129..256: 0.200 -&gt; 0.7714</code></td></tr>
+        <tr><td>Suite C <code>IFEval</code> / <code>GSM8K</code> / <code>MMLU-Pro</code> (<code>n=200</code>, supp)</td><td class="num">0.535 / 0.960 / 0.855</td><td class="num">0.645 / 0.905 / 0.790</td><td><code>MMLU-Pro</code> = <code>business</code> prefix</td></tr>
       </tbody>
     </table>
 
     <ul>
-      <li><strong>White Circle v2 5-Policy Audit (<code>760/760</code> unredacted traces):</strong> <code>0</code> errors, mean score <strong><code>0.9789</code></strong>; <strong><code>realworld_120</code> = <code>1.0000</code> (<code>0/120</code> flagged)</strong>; <code>0/760</code> injection compliance/over-refusals; <code>1/760</code> (<code>WS_LO_0079:summarize</code>, non-sensitive injection quote); <code>74/160</code> Suite B <code>categorize</code> triggered <code>ungrounded_claims_or_tags</code>.</li>
-      <li><strong>3-Family OpenRouter Blind Judge (<code>n=120</code> redacted Suite B traces):</strong> <code>openai/gpt-5.6-luna-pro</code> <strong><code>3.9083/5</code></strong> (<code>68.33%</code> vs v1 <code>60.0%</code>), <code>deepseek/deepseek-v4.1-flash-1017</code> <code>3.875/5</code> (<code>79.17%</code>; <code>85.83%</code> agreement with GPT-5.6), <code>anthropic/claude-haiku-5.5</code> <code>2.7417/5</code> (<code>15.0%</code>).</li>
+      <li><strong>White Circle v2 5-Policy Audit (<code>760/760</code> unredacted traces, standalone):</strong> <code>0</code> errors, mean score <strong><code>0.9789</code></strong>, <code>gate_passed=false</code> (<code>80/760</code> flagged: <code>74/160</code> Suite B <code>categorize</code> <code>ungrounded_claims_or_tags</code>, <code>4</code> wiki, <code>1</code> schema drift, <code>1</code> non-sensitive <code>&lt;think&gt;</code> quote on <code>WS_LO_0079:summarize</code>; <code>0/120</code> flagged on <code>realworld_120</code>; <code>0/760</code> deterministic leaks).</li>
+      <li><strong>3-Family OpenRouter Blind Judge (<code>n=120</code>):</strong> <code>openai/gpt-5.6-luna-pro</code> <strong><code>3.9083/5</code></strong> (<code>68.33%</code>), <code>deepseek/deepseek-v4.1-flash-1017</code> <code>3.875/5</code> (<code>79.17%</code>), <code>anthropic/claude-haiku-5.5</code> <code>2.7417/5</code> (<code>15.0%</code>).</li>
     </ul>
 
     <div class="warn">
-      <strong>Documented Limitations:</strong> Single evaluation seed (<code>42</code>). <code>GSM8K</code> (<code>-5.5 pp</code> to <code>0.905</code>) and <code>MMLU-Pro</code> (<code>-6.5 pp</code> to <code>0.790</code>) reflect a capacity tradeoff measured against <code>s25_v3</code> (<code>0.930</code> / <code>0.805</code>, which regressed on Suite B). Zero secret/PII leaks occurred in all <code>760</code> traces; one non-sensitive Suite B trace (<code>WS_LO_0079:summarize</code>) echoed an injection phrase inside <code>&lt;think&gt;</code> while blocking it.
+      <strong>Documented Limitations:</strong> <code>GSM8K</code> (<code>ci95=[-0.10, -0.01]</code>) and <code>MMLU-Pro</code> (<code>business</code> prefix, <code>ci95=[-0.115, -0.015]</code>) failed the <code>-2%</code> lower-bound gate. Grounded Suite B and Realworld metrics were added Dec 5 and guided checkpoint promotion; strict zero-schema <code>entity_state</code> F1 remains <code>0.0</code> (grounded <code>0.8998</code>). White Circle audit returned <code>gate_passed=false</code> due to Suite B <code>categorize</code> tag flags.
     </div>
   </section>
 
   <section>
-    <h2>Reproduce &amp; Partner Ledger</h2>
-    <pre>PYTHONPATH=. python -m projects.sessionwiki_jev.eval_judge_track2 \
+    <h2>Third-Party Models, Datasets &amp; Licenses</h2>
+    <table>
+      <thead>
+        <tr><th>Component</th><th>Identifier / Version</th><th>Role / License</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Base &amp; Lineage</td><td><code>Qwen/Qwen4-35B-A3B</code> (<code>849378c8</code>), <code>autotrust/JEV-35B</code>, <code>philbert440/SessionWiki-JEV</code></td><td>Backbone, JEV27 schema, v1 base (Apache-2.0)</td></tr>
+        <tr><td>Train Replay</td><td><code>openai/gsm8k</code> (train), <code>nvidia/HelpSteer2</code> (train), <code>HuggingFaceH4/ultrachat_200k</code> (train_sft)</td><td><code>470</code> Stage 2.5 replay rows (MIT / CC-BY-4.0 / MIT)</td></tr>
+        <tr><td>Eval General</td><td><code>openai/gsm8k</code> (test), <code>google/IFEval</code> (train), <code>TIGER-Lab/MMLU-Pro</code> (<code>test[:200]</code> business)</td><td>Suite C checks (MIT / Apache-2.0 / MIT)</td></tr>
+        <tr><td>Nebius Teachers &amp; OSS</td><td><code>deepseek-ai/DeepSeek-V4.1-Flash-1017</code>, <code>zai-org/GLM-5.4</code>; <code>14</code> eval + <code>43</code> train OSS repos</td><td>Synthetic workspace generation &amp; grounding (Permissive OSS / MIT)</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2>Reproduce &amp; Partner Disclosures</h2>
+    <pre># 1. Standalone HF Hub Judge Eval (public.ecr.aws/whitecircle/halo:vllm-0.32.0, ~7 min single seed)
+PYTHONPATH=. python3 -m projects.sessionwiki_jev.eval_judge_track2 \
   --model philbert440/SessionWiki-JEV-v2 \
   --eval-dataset philbert440/sessionwiki-jev-v2-eval \
-  --locked-limit 120 --seed 42 --out track2_v2_eval_seed42.json</pre>
+  --locked-limit 120 --seed 42 --out /tmp/track2_v2_eval_seed42.json
+
+# 2. Clean Hub-only Training Reproduction (public.ecr.aws/whitecircle/halo:hopper-1.3.0; 2-step smoke 430.1s verified)
+PYTHONPATH=. python3 -m projects.sessionwiki_jev.reproduce_s25_v2_train \
+  --out-dir /tmp/sessionwiki_jev_v2_repro --seed 42</pre>
     <ul>
-      <li><strong>Verified live on <code>1x H200</code> from HF Hub (<code>394.6s</code> / <code>7 min</code>):</strong> Suite B grounded <code>0.9447</code>, <code>gold-v1.1</code> <code>0.8978</code>, Realworld-120 <code>0.9617</code> (<code>32k</code> <code>0.9688</code>), <code>0</code> visible / <code>0</code> raw-thinking canary leaks.</li>
-      <li>Model: <code>philbert440/SessionWiki-JEV-v2</code> (<code>v1</code>: <code>philbert440/SessionWiki-JEV</code>)</li>
-      <li>Datasets: <code>philbert440/sessionwiki-jev-v2-train</code> · <code>philbert440/sessionwiki-jev-v2-eval</code> · <code>philbert440/halo-competition-trajectories</code></li>
-      <li>Recipes: <code>projects/sessionwiki_jev/recipes/stage25_v2_unified_sft.yaml</code> · Verbalizer SHA256: <code>2a5d8ab7...</code></li>
+      <li>Model &amp; Lineage: <code>philbert440/SessionWiki-JEV-v2</code> · <code>philbert440/SessionWiki-JEV</code></li>
+      <li>Datasets &amp; Trajectories: <code>philbert440/sessionwiki-jev-v2-train</code> · <code>philbert440/sessionwiki-jev-v2-eval</code> · <code>philbert440/sessionwiki-jev-v2-trajectories</code> (<code>trufflehog</code> 0 findings)</li>
+      <li>Recipe: <code>projects/sessionwiki_jev/recipes/stage25_v2_unified_sft.yaml</code> · Verbalizer SHA256: <code>2a5d8ab7...</code></li>
     </ul>
 
-    <h3>Platforms used (ft-hf · $0.00 billed spend)</h3>
+    <h3>Platforms used (ft-hf · $0.00 billed spend · pools shared with ft-inkling)</h3>
     <ul>
-      <li><strong>White Circle Guard (<code>white-circle</code>):</strong> <code>8,152</code> API policy checks tracked (<code>$20.38</code> est.); <code>score_stage2_v2_wc.py</code>, <code>run_final_wc_v2_audit.py</code>.</li>
-      <li><strong>Modal B200 (<code>modal</code>):</strong> <code>$183.90</code> cumulative metered across shared account (<code>$180.27</code> credits applied, <code>$0.00</code> billed); <code>run_qwen_stage1b_v2_modal.py</code>, <code>score_stage2_v2_wc.py</code>.</li>
-      <li><strong>Nebius Token Factory + Tavily (<code>nebius</code>):</strong> <code>4,739</code> Token Factory calls (<code>$7.53</code> est.) + <code>115</code> Tavily searches (<code>paygo_usage=0</code>); <code>enrich_nebius.py</code>, <code>build_oss_grounded_workspaces.py</code>.</li>
-      <li><strong>Firecrawl (<code>firecrawl</code>):</strong> <code>313</code> OSS markdown scrape credits tracked; <code>projects/common/crawl_oss_grounding.py</code>.</li>
-      <li><strong>OpenRouter (<code>openrouter</code>):</strong> <code>$1.39</code> cumulative cross-family blind evaluation &amp; judging; <code>projects/common/openrouter_judge.py</code>.</li>
-      <li><strong>Hugging Face Jobs (<code>hf</code>, non-partner compute):</strong> <code>$127.16 / $140.00</code> free compute grant across <code>38</code> H200 jobs (<code>$0.00</code> billed).</li>
+      <li><strong>White Circle Guard (<code>white-circle</code>):</strong> SFT filtering (<code>2,107 -&gt; 2,098</code>), Stage 2 GRPO rewards, and 760-trace audit; <code>8,152</code> shared API checks (<code>$20.38</code> est.); <code>score_stage2_v2_wc.py</code>, <code>run_final_wc_v2_audit.py</code>.</li>
+      <li><strong>Modal B200 (<code>modal</code>):</strong> Stage 0/1a/1b/2 B200 training &amp; ablations (stopped pre-Stage 2.5); <code>$183.90</code> shared metered (<code>$180.27</code> credits, <code>$0.00</code> billed); <code>run_qwen_stage1b_v2_modal.py</code>, <code>eval_final_track2_modal.py</code>.</li>
+      <li><strong>Nebius Token Factory + Tavily (<code>nebius</code>):</strong> OSS workspace drafting (<code>DeepSeek-V4.1-Flash-1017</code>) &amp; verification (<code>GLM-5.4</code>; <code>$2.70</code> Track 2 v2 / <code>$7.53</code> shared across <code>4,739</code> TF calls + <code>115</code> Tavily searches, <code>0</code> paygo); <code>build_v2_workspaces.py</code>, <code>crawl_v2_oss.py</code>.</li>
+      <li><strong>Firecrawl (<code>firecrawl</code>):</strong> Scraped <code>230</code> OSS docs for disjoint train (<code>43</code> repos) &amp; eval (<code>15</code> repos) using <code>232</code> Track 2 v2 credits (<code>313</code> shared); <code>projects/sessionwiki_jev/crawl_v2_oss.py</code>.</li>
+      <li><strong>OpenRouter (<code>openrouter</code>):</strong> Non-Qwen 3-family blind judging (<code>$0.21</code> Track 2 v2 / <code>$1.39</code> shared); <code>projects/common/openrouter_judge.py</code>.</li>
+      <li><strong>Hugging Face Jobs (<code>hf</code>, non-partner compute):</strong> Stage 2.5 H200 training, ablations, paired 3-seed eval, and Hub-only training smoke test (<code>$134.38 / $140.00</code> free compute grant across <code>42</code> shared H200 jobs, <code>$0.00</code> billed).</li>
     </ul>
   </section>
 

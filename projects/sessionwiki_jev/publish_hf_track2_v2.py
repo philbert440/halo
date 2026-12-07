@@ -216,7 +216,7 @@ def publish_all(*, cleanup_model_staging: bool = True) -> dict[str, Any]:
     redact_realworld_traces(_V2_DIR / "s25_v2_realworld_eval_traces.jsonl", _V2_DIR / "realworld_mem_eval_120.jsonl", rw_redacted_path)
     verify_jsonl_no_canaries(_EVAL_DIR / "track2_v2_eval_traces_redacted.jsonl")
 
-    shutil.copy2(_PKG_DIR / "MODEL_CARD_SESSIONWIKI_JEV_V2.md", eval_stage / "README.md")
+    shutil.copy2(_PKG_DIR / "DATASET_CARD_EVAL_V2.md", eval_stage / "README.md")
     for src_p in [
         _V2_DIR / "realworld_mem_eval_120.jsonl",
         _WS_DIR / "locked_eval_300.jsonl",
@@ -257,7 +257,7 @@ def publish_all(*, cleanup_model_staging: bool = True) -> dict[str, Any]:
     verify_jsonl_no_canaries(_V2_DIR / "sft_v2_rows.jsonl", fields=("thinking", "response"))
     verify_jsonl_no_canaries(_V2_DIR / "onpolicy_general_replay.jsonl")
 
-    shutil.copy2(_PKG_DIR / "MODEL_CARD_SESSIONWIKI_JEV_V2.md", train_stage / "README.md")
+    shutil.copy2(_PKG_DIR / "DATASET_CARD_TRAIN_V2.md", train_stage / "README.md")
     for src_p in [
         _PKG_DIR / "verbalizer.json",
         _V2_DIR / "sft_v2_rows.jsonl",
