@@ -33,11 +33,8 @@ def build_disclosure_bundle(*, spend_ledger_path: Path | None = None) -> dict[st
             "official_track_id": "white-circle",
             "api_calls_tracked": int(wc_data.get("calls") or 0),
             "est_usd": round(float(wc_data.get("est_usd") or 0.0), 4),
-            "track1_code_links": [
-                "projects/inkling_jev/audit_eval_whitecircle.py",
-                "projects/inkling_jev/score_stage2_rewards.py",
-                "projects/inkling_jev/modal_serve_api.py",
-            ],
+            "track1_code_links": [],
+            "track1_branch_note": "Track 1 (ft-inkling) scripts live on separate branch track/ft-inkling.",
             "track2_code_links": [
                 "projects/sessionwiki_jev/score_stage2_wc.py",
                 "projects/sessionwiki_jev/score_stage2_v2_wc.py",
@@ -51,11 +48,8 @@ def build_disclosure_bundle(*, spend_ledger_path: Path | None = None) -> dict[st
             "metered_usd": round(float(modal_data.get("metered_cost_usd") or 0.0), 2),
             "billed_usd": round(float(modal_data.get("billed_cost_usd") or 0.0), 2),
             "credits_applied_usd": round(float(modal_data.get("credits_applied_usd") or 0.0), 2),
-            "track1_code_links": [
-                "projects/inkling_jev/eval_final_modal_b200.py",
-                "projects/inkling_jev/modal_serve_api.py",
-                "projects/inkling_jev/publish_hf_track1_modal.py",
-            ],
+            "track1_code_links": [],
+            "track1_branch_note": "Track 1 (ft-inkling) scripts live on separate branch track/ft-inkling.",
             "track2_code_links": [
                 "projects/sessionwiki_jev/run_qwen4_stage0_modal.py",
                 "projects/sessionwiki_jev/run_qwen_stage1a_modal.py",
@@ -76,12 +70,8 @@ def build_disclosure_bundle(*, spend_ledger_path: Path | None = None) -> dict[st
             "tavily_plan_usage": int(tav_data.get("plan_usage") or 0),
             "tavily_v2_searches": 66,
             "tavily_paygo_usage": int(tav_data.get("paygo_usage") or 0),
-            "track1_code_links": [
-                "projects/inkling_jev/bake_stage1b.py",
-                "projects/inkling_jev/build_oss_ood_eval.py",
-                "projects/inkling_jev/build_tavily_nebius_eval_120.py",
-                "projects/inkling_jev/run_nebius_paired_judge.py",
-            ],
+            "track1_code_links": [],
+            "track1_branch_note": "Track 1 (ft-inkling) scripts live on separate branch track/ft-inkling.",
             "track2_code_links": [
                 "projects/sessionwiki_jev/enrich_nebius.py",
                 "projects/sessionwiki_jev/build_oss_grounded_workspaces.py",
@@ -94,7 +84,8 @@ def build_disclosure_bundle(*, spend_ledger_path: Path | None = None) -> dict[st
             "credits_used_tracked": int(fc_data.get("used_since_baseline") or 0),
             "track2_v2_credits_used": 232,
             "remaining_credits": fc_data.get("remaining_credits"),
-            "track1_code_links": ["projects/common/crawl_oss_grounding.py"],
+            "track1_code_links": [],
+            "track1_branch_note": "Track 1 (ft-inkling) scripts live on separate branch track/ft-inkling.",
             "track2_code_links": [
                 "projects/sessionwiki_jev/crawl_v2_oss.py",
                 "projects/sessionwiki_jev/oss_v2_crawl_manifest.json",
@@ -119,11 +110,11 @@ def build_disclosure_bundle(*, spend_ledger_path: Path | None = None) -> dict[st
             md_lines = [
                 "### Platforms used (ft-inkling)",
                 "",
-                f"- **White Circle Guard (`white-circle`):** {platforms['white-circle']['api_calls_tracked']} API policy checks tracked (${platforms['white-circle']['est_usd']:.4f} est.; shared across tracks; credit pool $499.9975); code: {', '.join(platforms['white-circle'][link_field])}.",
-                f"- **Modal B200 (`modal`):** ${platforms['modal']['metered_usd']:.2f} total metered across shared account (${platforms['modal']['credits_applied_usd']:.2f} credits applied, $0.00 billed); code: {', '.join(platforms['modal'][link_field])}.",
-                f"- **Nebius Token Factory + Tavily (`nebius`):** {platforms['nebius']['calls_tracked']} Token Factory calls ({platforms['nebius']['input_tokens']:,} in / {platforms['nebius']['output_tokens']:,} out tokens, ${platforms['nebius']['est_usd']:.4f} est. shared) paired with {platforms['nebius']['tavily_plan_usage']} Tavily searches (paygo_usage={platforms['nebius']['tavily_paygo_usage']}); code: {', '.join(platforms['nebius'][link_field])}.",
-                f"- **Firecrawl (`firecrawl`):** {platforms['firecrawl']['credits_used_tracked']} OSS markdown scrape credits tracked (shared across tracks); code: {', '.join(platforms['firecrawl'][link_field])}.",
-                f"- **OpenRouter (`openrouter`):** ${platforms['openrouter']['spend_usd']:.4f} cumulative cross-family blind evaluation & judging ($15 capped grant); code: {', '.join(platforms['openrouter'][link_field])}.",
+                f"- **White Circle Guard (`white-circle`):** {platforms['white-circle']['api_calls_tracked']} API policy checks tracked (${platforms['white-circle']['est_usd']:.4f} est.; shared across tracks; credit pool $499.9975); code: {', '.join(platforms['white-circle'][link_field]) or 'see branch track/ft-inkling'}.",
+                f"- **Modal B200 (`modal`):** ${platforms['modal']['metered_usd']:.2f} total metered across shared account (${platforms['modal']['credits_applied_usd']:.2f} credits applied, $0.00 billed); code: {', '.join(platforms['modal'][link_field]) or 'see branch track/ft-inkling'}.",
+                f"- **Nebius Token Factory + Tavily (`nebius`):** {platforms['nebius']['calls_tracked']} Token Factory calls ({platforms['nebius']['input_tokens']:,} in / {platforms['nebius']['output_tokens']:,} out tokens, ${platforms['nebius']['est_usd']:.4f} est. shared) paired with {platforms['nebius']['tavily_plan_usage']} Tavily searches (paygo_usage={platforms['nebius']['tavily_paygo_usage']}); code: {', '.join(platforms['nebius'][link_field]) or 'see branch track/ft-inkling'}.",
+                f"- **Firecrawl (`firecrawl`):** {platforms['firecrawl']['credits_used_tracked']} OSS markdown scrape credits tracked (shared across tracks); code: {', '.join(platforms['firecrawl'][link_field]) or 'see branch track/ft-inkling'}.",
+                f"- **OpenRouter (`openrouter`):** ${platforms['openrouter']['spend_usd']:.4f} cumulative cross-family blind judging ($15 capped grant); code: {', '.join(platforms['openrouter'][link_field])}.",
                 f"- **Hugging Face Jobs (`hf`, non-partner compute telemetry):** ${hf_spent:.2f} cumulative ({hf_jobs} H200 jobs; $0.00 billed).",
             ]
             yaml_used = (
@@ -143,8 +134,8 @@ def build_disclosure_bundle(*, spend_ledger_path: Path | None = None) -> dict[st
                 f"- **Modal B200 (`modal`):** Ran Track 2 Stage 0 compatibility probe, Stage 1a, Stage 1b v1/v2 SFT (`1x B200`), Stage 2 GRPO ablations (`1x B200`), and intermediate evals (stopped prior to Stage 2.5). Shared account total with `ft-inkling`: `${platforms['modal']['metered_usd']:.2f}` metered (`${platforms['modal']['credits_applied_usd']:.2f}` credits applied, `$0.00` billed); code: {', '.join(platforms['modal'][link_field])}.",
                 f"- **Nebius Token Factory + Tavily (`nebius`):** Drafted & verified clean-room OSS-grounded transcripts (`DeepSeek-V4.1-Flash-1017` + `GLM-5.4`; `$2.557` on 660 train workspaces + `$0.1438` on Realworld-120 + v1 enrichment) paired with `66` Track 2 v2 Tavily searches (`crawl_v2_oss.py`). Shared account total with `ft-inkling`: `{platforms['nebius']['calls_tracked']:,}` Token Factory calls (`{platforms['nebius']['input_tokens']:,}` in / `{platforms['nebius']['output_tokens']:,}` out, `${platforms['nebius']['est_usd']:.4f}` est.) and `{platforms['nebius']['tavily_plan_usage']}` Tavily searches (`paygo_usage={platforms['nebius']['tavily_paygo_usage']}`); code: {', '.join(platforms['nebius'][link_field])}.",
                 f"- **Firecrawl (`firecrawl`):** Scraped `230` licensed OSS release/doc pages for disjoint train (`43` repos, `216` docs) and eval (`15` repos, `75` docs) workspaces using `232` Track 2 v2 credits (`oss_v2_crawl_manifest.json`; `{platforms['firecrawl']['credits_used_tracked']}` cumulative shared with `ft-inkling`, `{platforms['firecrawl']['remaining_credits']}` remaining); code: {', '.join(platforms['firecrawl'][link_field])}.",
-                f"- **OpenRouter (`openrouter`):** Ran non-Qwen 3-family blind pairwise judging on `n=120` prompts (`gpt-5.6-luna-pro`, `deepseek-v4.1-flash-1017`, `claude-haiku-5.5`; `$0.2091` on `track2_v2_openrouter_judge_report.json` plus v1 audit; `${platforms['openrouter']['spend_usd']:.4f}` cumulative shared with `ft-inkling` under `$12.00` cap / `$15.00` grant); code: {', '.join(platforms['openrouter'][link_field])}.",
-                f"- **Hugging Face Jobs (`hf`, non-partner compute telemetry):** Executed Stage 2.5 `s25_v2_unified` H200 training (`112` steps, `lr=3.0e-5`), `s25_v3` ablation, full/paired 3-seed evals, and Hub-only training smoke reproduction (`${hf_spent:.2f} / $140.00` free compute grant across `{hf_jobs}` shared H200 jobs, `$0.00` billed).",
+                f"- **OpenRouter (`openrouter`):** Ran non-Qwen 3-family blind single-response 1-5 rubric scoring on `n=120` prompts (`gpt-5.6-luna-pro`, `deepseek-v4.1-flash-1017`, `claude-haiku-5.5`, reporting inter-judge pairwise agreement; `$0.2091` on `track2_v2_openrouter_judge_report.json` plus v1 audit; `${platforms['openrouter']['spend_usd']:.4f}` cumulative shared with `ft-inkling` under `$12.00` cap / `$15.00` grant); code: {', '.join(platforms['openrouter'][link_field])}.",
+                f"- **Hugging Face Jobs (`hf`, non-partner compute telemetry):** Executed Stage 2.5 `s25_v2_unified` H200 training (`112` steps, `lr=3.0e-5`), `s25_v3` ablation, full/paired 3-seed evals, Hub-only training smoke reproduction, and Hub-only calibration reproduction (`${hf_spent:.2f} / $140.00` free compute grant across `{hf_jobs}` shared H200 jobs, `$0.00` billed).",
             ]
             yaml_used = (
                 f"White Circle (SFT filter + GRPO reward + 760-trace audit; {platforms['white-circle']['api_calls_tracked']} shared checks, ${platforms['white-circle']['est_usd']:.2f}), "

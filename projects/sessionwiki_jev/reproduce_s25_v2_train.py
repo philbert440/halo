@@ -3,8 +3,10 @@
 Downloads all inputs solely from Hugging Face Hub repositories (no private bucket, no local_data,
 no `/outputs`), reconstructs `s2_nowc_merged` sequentially (`SessionWiki-JEV` -> `s1b_v2` -> `s2_nowc`),
 runs Halo `scripts/training/sft.py` directly against `projects/sessionwiki_jev/recipes/stage25_v2_unified_sft.yaml`,
-merges the resulting LoRA adapter, copies JEV sidecars (`decision_head.json`, `calibration.json`,
-`verbalizer.json`), and removes any `truncation` cap from `tokenizer.json` / `tokenizer_config.json`.
+merges the resulting LoRA adapter, fits Stage 2.5 calibration (`decision_head.json`, `calibration.json`)
+on `cal_qwen_5k.jsonl` by default, attaches `verbalizer.json`, and removes any `truncation` cap from
+`tokenizer.json` / `tokenizer_config.json`. Also supports `--calibrate-only-model` to reproduce the
+Stage 2.5 calibration sidecars standalone against a published checkpoint.
 
 Usage (inside `public.ecr.aws/whitecircle/halo:hopper-1.3.0` or `:blackwell-1.3.0`):
     PYTHONPATH=. python3 -m projects.sessionwiki_jev.reproduce_s25_v2_train \
@@ -14,6 +16,7 @@ Usage (inside `public.ecr.aws/whitecircle/halo:hopper-1.3.0` or `:blackwell-1.3.
 from __future__ import annotations
 
 import argparse
+import gc
 import hashlib
 import json
 import os
@@ -21,6 +24,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 from typing import Any
@@ -209,6 +213,167 @@ def _repo_sha_or_unknown(api: Any, repo_id: str, repo_type: str) -> str:
         return ""
 
 
+def _file_sha256(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def _run_s25_calibration(
+    *,
+    merged_dir: Path,
+    cal_jsonl: Path,
+    verb_path: Path,
+    out_dir: Path,
+) -> dict[str, Any]:
+    """Load merged bf16 checkpoint with Halo loader (`trust_remote_code=False`) and fit Stage 2.5 calibration."""
+    import torch
+    import halo  # noqa: F401
+    from halo.distributed.parallelism_config import ParallelismConfig
+    from halo.model_loading.parallel.loader import load_distributed_model
+    from halo.model_loading.tokenizer_setup import load_auto_tokenizer
+    from projects.common import fit_jev_calibration
+
+    disk_m, _ = load_distributed_model(
+        model_name_or_path=str(merged_dir),
+        parallelism_config=ParallelismConfig(),
+        dtype=torch.bfloat16,
+        trust_remote_code=False,
+        attn_implementation="sdpa",
+        use_liger_kernel=False,
+    )
+    tok_d = load_auto_tokenizer(str(merged_dir), trust_remote_code=False)
+    if tok_d.pad_token_id is None:
+        tok_d.pad_token = "<|endoftext|>"
+    if tok_d.eos_token_id is None:
+        tok_d.eos_token = "<|im_end|>"
+    tok_d.padding_side = "right"
+    if torch.cuda.is_available() and next(disk_m.parameters()).device.type != "cuda":
+        disk_m = disk_m.to("cuda")
+    disk_m.eval()
+    try:
+        return fit_jev_calibration.fit_calibration(
+            model_path=str(merged_dir),
+            cal_jsonl=cal_jsonl,
+            verbalizer_json=verb_path,
+            out_dir=out_dir,
+            batch_size=4,
+            model=disk_m,
+            tok=tok_d,
+        )
+    finally:
+        del disk_m
+        gc.collect()
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()
+
+
+def run_calibrate_only(args: argparse.Namespace) -> dict[str, Any]:
+    """Reproduce Stage 2.5 calibration sidecars standalone against a published Hub or local checkpoint."""
+    from huggingface_hub import HfApi, snapshot_download
+
+    t0 = time.perf_counter()
+    repo_root = _repo_root()
+    out_dir = Path(args.out_dir).resolve()
+    if out_dir == repo_root or repo_root in out_dir.parents:
+        raise ValueError(f"--out-dir must be outside the repository tree ({repo_root}): got {out_dir}")
+    out_dir.mkdir(parents=True, exist_ok=True)
+    work_dir = out_dir / "work_cal"
+    shutil.rmtree(work_dir, ignore_errors=True)
+    work_dir.mkdir(parents=True, exist_ok=True)
+
+    verb_path = repo_root / "projects/sessionwiki_jev/verbalizer.json"
+    verb_obj = json.loads(verb_path.read_text(encoding="utf-8"))
+    if verb_obj.get("sha256") != EXPECTED_VERBALIZER_SHA256:
+        raise AssertionError(f"Verbalizer SHA mismatch: {verb_obj.get('sha256')}")
+
+    hf_token = os.environ.get("HF_TOKEN") or None
+    api = HfApi(token=hf_token)
+    model_arg = str(args.calibrate_only_model)
+    local_cand = Path(model_arg)
+
+    t_dl0 = time.perf_counter()
+    if local_cand.is_dir() and (local_cand / "config.json").is_file():
+        model_dir = local_cand
+        model_sha = "local_dir"
+    else:
+        model_sha = _repo_sha_or_unknown(api, model_arg, "model")
+        model_dir = Path(
+            snapshot_download(
+                repo_id=model_arg,
+                local_dir=str(work_dir / "model"),
+                token=hf_token,
+            )
+        )
+    train_ds_sha = _repo_sha_or_unknown(api, args.train_dataset, "dataset")
+    train_repo_dir = Path(
+        snapshot_download(
+            repo_id=args.train_dataset,
+            repo_type="dataset",
+            local_dir=str(work_dir / "train_cal"),
+            allow_patterns=["v1_sources/cal_qwen_5k.jsonl"],
+            token=hf_token,
+        )
+    )
+    dl_sec = round(time.perf_counter() - t_dl0, 2)
+
+    cal_jsonl = train_repo_dir / "v1_sources/cal_qwen_5k.jsonl"
+    t_cal0 = time.perf_counter()
+    cal_res = _run_s25_calibration(
+        merged_dir=model_dir,
+        cal_jsonl=cal_jsonl,
+        verb_path=verb_path,
+        out_dir=out_dir,
+    )
+    cal_sec = round(time.perf_counter() - t_cal0, 2)
+
+    repro_cal_path = out_dir / "calibration.json"
+    repro_head_path = out_dir / "decision_head.json"
+    repro_temps = {k: round(float(v), 6) for k, v in cal_res["temperatures"].items()}
+
+    pub_cal_path = model_dir / "calibration.json"
+    pub_head_path = model_dir / "decision_head.json"
+    pub_cal = json.loads(pub_cal_path.read_text(encoding="utf-8")) if pub_cal_path.is_file() else {}
+    pub_temps = {k: round(float(v), 6) for k, v in (pub_cal.get("temperatures") or {}).items()}
+    temp_abs_diffs = {
+        k: round(abs(float(repro_temps[k]) - float(pub_temps[k])), 6)
+        for k in repro_temps
+        if k in pub_temps
+    }
+    pub_cal_sha = _file_sha256(pub_cal_path) if pub_cal_path.is_file() else None
+    pub_head_sha = _file_sha256(pub_head_path) if pub_head_path.is_file() else None
+    max_temp_abs_diff = max(temp_abs_diffs.values()) if temp_abs_diffs else None
+
+    shutil.rmtree(work_dir, ignore_errors=True)
+    summary = {
+        "status": "completed",
+        "mode": "calibrate_only_repro",
+        "model": model_arg,
+        "model_sha": model_sha,
+        "train_dataset": args.train_dataset,
+        "train_dataset_sha": train_ds_sha,
+        "cal_jsonl": "v1_sources/cal_qwen_5k.jsonl",
+        "calibration_size": int(cal_res["calibration_size"]),
+        "selected_mode": cal_res["selected_mode"],
+        "selected_mode_match": (cal_res["selected_mode"] == pub_cal.get("selected_mode")) if pub_cal else None,
+        "reproduced_temperatures": repro_temps,
+        "published_temperatures": pub_temps or None,
+        "temp_abs_diffs": temp_abs_diffs or None,
+        "max_temp_abs_diff": max_temp_abs_diff,
+        "mean_out_of_slot_mass": cal_res["mean_out_of_slot_mass"],
+        "cal_val_temp_only_metrics": cal_res["cal_val_temp_only_metrics"]["overall"],
+        "final_full_cal_metrics": cal_res["final_full_cal_metrics"]["overall"],
+        "reproduced_calibration_sha256": _file_sha256(repro_cal_path),
+        "published_calibration_sha256": pub_cal_sha,
+        "reproduced_decision_head_sha256": _file_sha256(repro_head_path),
+        "published_decision_head_sha256": pub_head_sha,
+        "download_seconds": dl_sec,
+        "calibration_seconds": cal_sec,
+        "elapsed_seconds": round(time.perf_counter() - t0, 2),
+    }
+    (out_dir / "cal_repro_summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
+    print(json.dumps(summary, indent=2), flush=True)
+    return summary
+
+
 def run_reproduction(args: argparse.Namespace) -> dict[str, Any]:
     from datasets import load_from_disk
     from huggingface_hub import HfApi, snapshot_download
@@ -352,6 +517,11 @@ def run_reproduction(args: argparse.Namespace) -> dict[str, Any]:
     merged_sec = 0.0
     merged_dir = out_dir / "merged_model"
     tok_check_len = None
+    cal_sec = 0.0
+    cal_mode: str | None = None
+    cal_temps: dict[str, Any] | None = None
+    cal_sha256: str | None = None
+    head_sha256: str | None = None
 
     if not args.skip_merge:
         t_m0 = time.perf_counter()
@@ -364,19 +534,20 @@ def run_reproduction(args: argparse.Namespace) -> dict[str, Any]:
         )
         merged_sec = round(time.perf_counter() - t_m0, 2)
 
-        # Attach JEV artifacts cleanly & optionally recalibrate
+        # Attach JEV artifacts cleanly & fit Stage 2.5 calibration by default
         shutil.copy2(verb_path, merged_dir / "verbalizer.json")
         if args.fit_calibration:
-            from projects.common import fit_jev_calibration
-
+            t_c0 = time.perf_counter()
             cal_jsonl = train_repo_dir / "v1_sources/cal_qwen_5k.jsonl"
-            fit_jev_calibration.fit_calibration(
-                model_path=str(merged_dir),
+            cal_res = _run_s25_calibration(
+                merged_dir=merged_dir,
                 cal_jsonl=cal_jsonl,
-                verbalizer_json=verb_path,
+                verb_path=verb_path,
                 out_dir=merged_dir,
-                batch_size=4,
             )
+            cal_sec = round(time.perf_counter() - t_c0, 2)
+            cal_mode = cal_res["selected_mode"]
+            cal_temps = cal_res["temperatures"]
         else:
             for sidecar in ("decision_head.json", "calibration.json"):
                 src_sc = train_repo_dir / "lineage_adapters/s1b_v2" / sidecar
@@ -384,6 +555,11 @@ def run_reproduction(args: argparse.Namespace) -> dict[str, Any]:
                     src_sc = v1_sidecars_dir / sidecar
                 if src_sc.is_file():
                     shutil.copy2(src_sc, merged_dir / sidecar)
+
+        if (merged_dir / "calibration.json").is_file():
+            cal_sha256 = _file_sha256(merged_dir / "calibration.json")
+        if (merged_dir / "decision_head.json").is_file():
+            head_sha256 = _file_sha256(merged_dir / "decision_head.json")
 
         from tokenizers import Tokenizer
 
@@ -403,6 +579,11 @@ def run_reproduction(args: argparse.Namespace) -> dict[str, Any]:
         "max_steps": args.max_steps,
         "grad_accum": args.grad_accum,
         "learning_rate": args.learning_rate,
+        "fit_calibration": bool(args.fit_calibration),
+        "calibration_selected_mode": cal_mode,
+        "calibration_temperatures": cal_temps,
+        "calibration_sha256": cal_sha256,
+        "decision_head_sha256": head_sha256,
         "n_train_packed_rows": n_train,
         "n_val_packed_rows": n_val,
         "losses": losses,
@@ -412,6 +593,7 @@ def run_reproduction(args: argparse.Namespace) -> dict[str, Any]:
         "reconstruct_seconds": reconstruct_sec,
         "train_seconds": train_sec,
         "merge_seconds": merged_sec,
+        "calibration_seconds": cal_sec,
         "elapsed_seconds": round(time.perf_counter() - t0, 2),
         "final_adapter_dir": str(ckpt_dir),
         "merged_model_dir": str(merged_dir) if not args.skip_merge else None,
@@ -422,6 +604,24 @@ def run_reproduction(args: argparse.Namespace) -> dict[str, Any]:
     summary_path.write_text(json.dumps(summary, indent=2), encoding="utf-8")
     print(json.dumps(summary, indent=2), flush=True)
     return summary
+
+
+def _build_arg_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(description="Clean Hub-only Stage 2.5 v2 training reproduction launcher")
+    p.add_argument("--self-test", action="store_true")
+    p.add_argument("--train-dataset", type=str, default=DEFAULT_TRAIN_DATASET)
+    p.add_argument("--v1-base-model", type=str, default=DEFAULT_V1_BASE_MODEL)
+    p.add_argument("--recipe", type=Path, default=DEFAULT_RECIPE)
+    p.add_argument("--out-dir", type=Path, default=DEFAULT_OUT_DIR)
+    p.add_argument("--seed", type=int, default=42)
+    p.add_argument("--max-steps", type=int, default=112)
+    p.add_argument("--grad-accum", type=int, default=10)
+    p.add_argument("--learning-rate", type=float, default=3.0e-5)
+    p.add_argument("--skip-merge", action="store_true")
+    p.add_argument("--fit-calibration", dest="fit_calibration", action="store_true", default=True)
+    p.add_argument("--skip-calibration", dest="fit_calibration", action="store_false")
+    p.add_argument("--calibrate-only-model", type=str, default=None)
+    return p
 
 
 def run_self_test() -> dict[str, Any]:
@@ -457,32 +657,85 @@ def run_self_test() -> dict[str, Any]:
     assert "--max_steps=112" in cmd
     assert "--seed=42" in cmd
     assert "--report_to=none" in cmd
+
+    parser = _build_arg_parser()
+    assert parser.parse_args([]).fit_calibration is True
+    assert parser.parse_args(["--fit-calibration"]).fit_calibration is True
+    assert parser.parse_args(["--skip-calibration"]).fit_calibration is False
+    assert parser.parse_args(["--calibrate-only-model", "philbert440/SessionWiki-JEV-v2"]).calibrate_only_model == "philbert440/SessionWiki-JEV-v2"
+
+    # Exercise Stage 2.5 calibration path deterministically on CPU when torch is installed (zero halo import)
+    cal_fixture_info: Any = "skipped_no_torch"
+    try:
+        import math
+        import numpy as np
+        from projects.common import fit_jev_calibration
+
+        verb_path = repo_root / "projects/sessionwiki_jev/verbalizer.json"
+        with tempfile.TemporaryDirectory(prefix="repro_cal_cpu_") as td:
+            tp = Path(td)
+            cal_jsonl = tp / "cal.jsonl"
+            cache_npz = tp / "cal_cache.npz"
+            cal_out = tp / "cal_out"
+            rng = np.random.default_rng(20261206)
+            n = 120
+            logits_264 = rng.normal(0.0, 1.5, size=(n, 264)).astype(np.float32)
+            targets = np.zeros(n, dtype=np.int64)
+            arities = np.zeros(n, dtype=np.int64)
+            kinds: list[str] = []
+            oomass = np.full(n, 0.002, dtype=np.float32)
+            rows_txt: list[str] = []
+            for i in range(n):
+                mod = i % 3
+                if mod == 0:
+                    k, ar, tgt = "noul", 2, i % 2
+                elif mod == 1:
+                    k, ar, tgt = "score", 6, 2 + (i % 6)
+                else:
+                    ar = int([4, 16, 64, 256][(i // 3) % 4])
+                    k, tgt = "choice", 8 + int(rng.integers(0, ar))
+                kinds.append(k)
+                arities[i] = ar
+                targets[i] = tgt
+                logits_264[i, tgt] += 3.2
+                rows_txt.append(json.dumps({"prompt": f"probe_{i}", "target_slot_index": int(tgt), "kind": k, "arity": int(ar)}))
+            cal_jsonl.write_text("\n".join(rows_txt) + "\n", encoding="utf-8")
+            np.savez_compressed(cache_npz, logits_264=logits_264, targets=targets, kinds=np.array(kinds), arities=arities, oomass=oomass)
+            cal_res = fit_jev_calibration.fit_calibration(
+                model_path="cpu_fixture",
+                cal_jsonl=cal_jsonl,
+                verbalizer_json=verb_path,
+                out_dir=cal_out,
+                cache_logits_path=cache_npz,
+            )
+            assert (cal_out / "calibration.json").is_file()
+            assert (cal_out / "decision_head.json").is_file()
+            assert cal_res["selected_mode"] in ("temperature_only", "temp_plus_l2_bias")
+            assert all(math.isfinite(float(v)) for v in cal_res["temperatures"].values())
+            cal_fixture_info = cal_res["selected_mode"]
+    except ImportError:
+        pass
+
+    assert "halo" not in sys.modules, "Host launcher self-test must never import halo"
     return {
         "status": "self_test_passed",
         "train_dataset": DEFAULT_TRAIN_DATASET,
         "v1_base_model": DEFAULT_V1_BASE_MODEL,
         "recipe": str(DEFAULT_RECIPE),
         "default_out_dir": str(DEFAULT_OUT_DIR),
+        "fit_calibration_default": True,
+        "cpu_cal_fixture_mode": cal_fixture_info,
         "cli_preview": cmd,
     }
 
 
 def main() -> None:
-    p = argparse.ArgumentParser(description="Clean Hub-only Stage 2.5 v2 training reproduction launcher")
-    p.add_argument("--self-test", action="store_true")
-    p.add_argument("--train-dataset", type=str, default=DEFAULT_TRAIN_DATASET)
-    p.add_argument("--v1-base-model", type=str, default=DEFAULT_V1_BASE_MODEL)
-    p.add_argument("--recipe", type=Path, default=DEFAULT_RECIPE)
-    p.add_argument("--out-dir", type=Path, default=DEFAULT_OUT_DIR)
-    p.add_argument("--seed", type=int, default=42)
-    p.add_argument("--max-steps", type=int, default=112)
-    p.add_argument("--grad-accum", type=int, default=10)
-    p.add_argument("--learning-rate", type=float, default=3.0e-5)
-    p.add_argument("--skip-merge", action="store_true")
-    p.add_argument("--fit-calibration", action="store_true")
-    args = p.parse_args()
+    args = _build_arg_parser().parse_args()
     if args.self_test:
         print(json.dumps(run_self_test(), indent=2))
+        return
+    if args.calibrate_only_model:
+        run_calibrate_only(args)
         return
     run_reproduction(args)
 

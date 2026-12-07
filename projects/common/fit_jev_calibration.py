@@ -311,18 +311,45 @@ def extract_cal_logits(
 ) -> tuple[np.ndarray, np.ndarray, list[str], np.ndarray, np.ndarray]:
     """Extract [N, 264] slot logits and full-vocab out_of_slot_mass with use_cache=False."""
     if tok is None:
-        tok = AutoTokenizer.from_pretrained(model_path, trust_remote_code=True)
+        try:
+            import halo  # noqa: F401
+            from halo.model_loading.tokenizer_setup import load_auto_tokenizer
+
+            tok = load_auto_tokenizer(model_path, trust_remote_code=False)
+        except Exception:
+            tok = AutoTokenizer.from_pretrained(model_path, trust_remote_code=False)
     if tok.pad_token_id is None:
-        tok.pad_token_id = tok.eos_token_id
+        tok.pad_token = "<|endoftext|>" if "<|endoftext|>" in tok.get_vocab() else tok.eos_token
+        if tok.pad_token_id is None:
+            tok.pad_token_id = tok.eos_token_id
+    if getattr(tok, "eos_token_id", None) is None and "<|im_end|>" in tok.get_vocab():
+        tok.eos_token = "<|im_end|>"
+    tok.padding_side = "right"
     pad_id = int(tok.pad_token_id)
 
     if model is None:
-        model = AutoModelForImageTextToText.from_pretrained(
-            model_path,
-            torch_dtype=torch.bfloat16,
-            device_map="auto",
-            trust_remote_code=True,
-        )
+        try:
+            import halo  # noqa: F401
+            from halo.distributed.parallelism_config import ParallelismConfig
+            from halo.model_loading.parallel.loader import load_distributed_model
+
+            model, _ = load_distributed_model(
+                model_name_or_path=model_path,
+                parallelism_config=ParallelismConfig(),
+                dtype=torch.bfloat16,
+                trust_remote_code=False,
+                attn_implementation="sdpa",
+                use_liger_kernel=False,
+            )
+        except Exception:
+            model = AutoModelForImageTextToText.from_pretrained(
+                model_path,
+                torch_dtype=torch.bfloat16,
+                device_map="auto",
+                trust_remote_code=False,
+            )
+    if torch.cuda.is_available() and next(model.parameters()).device.type != "cuda":
+        model = model.to("cuda")
     model.eval()
     slot_t = torch.tensor(verbalizer_ids, device=next(model.parameters()).device, dtype=torch.long)
 

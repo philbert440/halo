@@ -1,0 +1,95 @@
+# Third-Party Dependencies, Revisions, and Documentation Inventory (`SessionWiki-JEV v2`)
+
+Complete inventory of external models, frameworks, replay/benchmark datasets, and crawled public documentation sources used by `philbert440/SessionWiki-JEV-v2` (Competition Terms §4.2).
+
+## 1. Models, Framework, Replay Datasets, and General Benchmarks
+
+| Resource | Exact Revision (`SHA`) | Split / Subset | Verified License | Category | Usage Role |
+|---|---|---|---|---|---|
+| `Qwen/Qwen4-35B-A3B` | `849378c8db0d4537b7c6731738147378729d8920` | Full model (`bf16`) | `Apache-2.0` | Permissive | Base model & paired eval baseline |
+| `autotrust/JEV-35B` | `a5d0d580bb9324f0f4c07dcba5c5ca91e813e7c9` | Full model | `Apache-2.0` | Permissive | Upstream JEV27 264-slot schema reference & Suite A ref |
+| `philbert440/SessionWiki-JEV` | `efd4a84cb9331500bdc56f24491fa6739ba5658e` | Full model | `Apache-2.0` | Permissive | Own Track 2 v1 SFT base checkpoint (for lineage reconstruction) |
+| `whitecircle/halo` | `2edfc96f20515d17341b90bbee25ac3186076df2` | `competition` branch | `Apache-2.0` | Permissive | Upstream Halo post-training framework (`+197/-20` 8-file patch) |
+| `openai/gsm8k` | `740312add88f781978c0658806c59bc2815b9866` | `main/train` (replay) & `main/test[:200]` | `MIT` | Permissive | 10% Stage 2.5 general replay & Suite C math eval |
+| `nvidia/HelpSteer2` | `990b2711a36180dd19d9c94b8627844866f8982a` | `train` (replay subsample) | `CC-BY-4.0` | Permissive (Attribution) | 10% Stage 2.5 general replay (`470` total replay mix) |
+| `HuggingFaceH4/ultrachat_200k` | `8049631c405ae6576f93f445c6b8166f76f5505a` | `train_sft` (replay subsample) | `MIT` | Permissive | 10% Stage 2.5 general replay |
+| `google/IFEval` | `966cd89545d6b6acfd7638bc708b98261ca58e84` | `train[:200]` | `Apache-2.0` | Permissive | Suite C instruction-following check |
+| `TIGER-Lab/MMLU-Pro` | `b189ec765aa7ed75c8acfea42df31fdae71f97be` | `test[:200]` (`business`-only prefix) | `MIT` | Permissive | Suite C knowledge check (scope disclosed as `business`-only slice) |
+
+## 2. Non-Permissive / Source-Available Clarification
+
+Prior draft prose grouped crawled OSS sources under "permissive" and copied `crawl_v2_oss.py` metadata tags (`Apache-2.0`) verbatim. Exact software/documentation audit across all projects establishes:
+- **`OpenTofu`:** `MPL-2.0` — **Weak Copyleft** (not permissive).
+- **`Grafana`:** `AGPL-3.0` core software (**Copyleft**) / docs (`CC-BY-SA-4.0` & `Apache-2.0`); `crawl_v2_oss.py` metadata tag stored `Apache-2.0`.
+- **`Redpanda`:** `BSL-1.1` core software (**Source-Available**, converts to `Apache-2.0` after 4 years — **not** an OSI permissive license) / docs (`Apache-2.0`); `crawl_v2_oss.py` metadata tag stored `Apache-2.0`.
+- **`CockroachDB`:** `CockroachDB Software License` (**Source-Available** core software; `CC-BY-4.0` documentation); `crawl_v2_oss.py` metadata tag stored `Apache-2.0`.
+- Only public documentation text (never upstream software binaries/source code) was grounded into synthetic clean-room training/evaluation workspaces.
+
+## 3. Complete Crawled & Cached OSS Documentation Project Inventory
+
+| Project | Split | Count | URL Prefix / Sample Domain | Verified License (`tag` if different) | License Category |
+|---|---|---:|---|---|---|
+| `Airflow` | `train` (`oss_docs_train_v2`) | 5 docs | `https://airflow.apache.org/docs/` | Apache-2.0 | Permissive |
+| `Apache Arrow` | `train` (`oss_docs_train_v2`) | 5 docs | `https://arrow.apache.org/docs/format/Columnar.html` | Apache-2.0 | Permissive |
+| `ArgoCD` | `train` (`oss_docs_train_v2`) | 5 docs | `https://argo-cd.readthedocs.io/` | Apache-2.0 | Permissive |
+| `Astro` | `train` (`oss_docs_train_v2`) | 5 docs | `https://docs.astro.build/` | MIT | Permissive |
+| `Axum` | `train` (`oss_docs_train_v2`) | 5 docs | `https://docs.rs/axum/` | MIT | Permissive |
+| `Bun` | `train` (`oss_docs_train_v2`) | 5 docs | `https://bun.sh/docs/` | MIT | Permissive |
+| `Cargo` | `train` (`oss_docs_train_v2`) | 5 docs | `https://doc.rust-lang.org/cargo/` | MIT | Permissive |
+| `Celery` | `train` (`oss_docs_train_v2`) | 5 docs | `https://docs.celeryq.dev/` | BSD-3-Clause | Permissive |
+| `ClickHouse` | `train` (`oss_docs_train_v2`) | 5 docs | `https://clickhouse.com/docs/` | Apache-2.0 | Permissive |
+| `Delta Lake` | `train` (`oss_docs_train_v2`) | 5 docs | `https://docs.delta.io/` | Apache-2.0 | Permissive |
+| `Deno` | `train` (`oss_docs_train_v2`) | 5 docs | `https://docs.deno.com/` | MIT | Permissive |
+| `Envoy` | `train` (`oss_docs_train_v2`) | 5 docs | `https://www.envoyproxy.io/docs/` | Apache-2.0 | Permissive |
+| `FastAPI` | `train` (`oss_docs_train_v2`) | 6 docs | `https://fastapi.tiangolo.com/reference/dependencies` | MIT | Permissive |
+| `Go` | `train` (`oss_docs_train_v2`) | 5 docs | `https://go.dev/doc/` | BSD-3-Clause | Permissive |
+| `Grafana` | `train` (`oss_docs_train_v2`) | 5 docs | `https://grafana.com/docs/grafana/` | AGPL-3.0 (software) / CC-BY-SA-4.0 & Apache-2.0 (docs) [tag: Apache-2.0] | Copyleft (software) |
+| `Helm` | `train` (`oss_docs_train_v2`) | 5 docs | `https://helm.sh/docs/` | Apache-2.0 | Permissive |
+| `Iceberg` | `train` (`oss_docs_train_v2`) | 5 docs | `https://iceberg.apache.org/docs/` | Apache-2.0 | Permissive |
+| `Kubernetes` | `train` (`oss_docs_train_v2`) | 5 docs | `https://kubernetes.io/docs/concepts` | Apache-2.0 | Permissive |
+| `Milvus` | `train` (`oss_docs_train_v2`) | 5 docs | `https://milvus.io/docs/` | Apache-2.0 | Permissive |
+| `NATS` | `train` (`oss_docs_train_v2`) | 5 docs | `https://docs.nats.io/` | Apache-2.0 | Permissive |
+| `Next.js` | `train` (`oss_docs_train_v2`) | 5 docs | `https://nextjs.org/docs/` | MIT | Permissive |
+| `OpenTofu` | `train` (`oss_docs_train_v2`) | 5 docs | `https://opentofu.org/docs/` | MPL-2.0 (software) / CC-BY-4.0 & MPL-2.0 (docs) | Weak Copyleft |
+| `PEFT` | `train` (`oss_docs_train_v2`) | 0 docs kept in v2 crawl | `https://huggingface.co/docs/peft/` | Apache-2.0 | Permissive |
+| `PostgreSQL` | `train` (`oss_docs_train_v2`) | 5 docs | `https://www.postgresql.org/docs/` | PostgreSQL | Permissive |
+| `Prefect` | `train` (`oss_docs_train_v2`) | 5 docs | `https://docs.prefect.io/` | Apache-2.0 | Permissive |
+| `Prometheus` | `train` (`oss_docs_train_v2`) | 5 docs | `https://prometheus.io/docs/alerting/latest/configuration` | Apache-2.0 | Permissive |
+| `Pulumi` | `train` (`oss_docs_train_v2`) | 5 docs | `https://www.pulumi.com/docs/` | Apache-2.0 | Permissive |
+| `Pydantic` | `train` (`oss_docs_train_v2`) | 5 docs | `https://docs.pydantic.dev/2.9/concepts/validators` | MIT | Permissive |
+| `Pytest` | `train` (`oss_docs_train_v2`) | 5 docs | `https://docs.pytest.org/en/stable/how-to/parametrize.html` | MIT | Permissive |
+| `Qdrant` | `train` (`oss_docs_train_v2`) | 5 docs | `https://qdrant.tech/documentation/` | Apache-2.0 | Permissive |
+| `Ray` | `train` (`oss_docs_train_v2`) | 5 docs | `https://docs.ray.io/en/latest/ray-core/walkthrough.html` | Apache-2.0 | Permissive |
+| `Redpanda` | `train` (`oss_docs_train_v2`) | 5 docs | `https://docs.redpanda.com/` | BSL-1.1 (software engine) / Apache-2.0 (docs) [tag: Apache-2.0] | Source-Available (BSL-1.1; NOT permissive) |
+| `Ruff` | `train` (`oss_docs_train_v2`) | 5 docs | `https://docs.astral.sh/ruff/linter` | MIT | Permissive |
+| `SQLAlchemy` | `train` (`oss_docs_train_v2`) | 5 docs | `http://docs.sqlalchemy.org/en/latest/orm/extensions/asyncio.html` | MIT | Permissive |
+| `Spark` | `train` (`oss_docs_train_v2`) | 5 docs | `https://spark.apache.org/docs/` | Apache-2.0 | Permissive |
+| `TRL` | `train` (`oss_docs_train_v2`) | 5 docs | `https://huggingface.co/docs/trl/vllm_integration` | Apache-2.0 | Permissive |
+| `Temporal` | `train` (`oss_docs_train_v2`) | 5 docs | `https://docs.temporal.io/` | MIT | Permissive |
+| `Tokio` | `train` (`oss_docs_train_v2`) | 5 docs | `https://tokio.rs/tokio/` | MIT | Permissive |
+| `Transformers` | `train` (`oss_docs_train_v2`) | 5 docs | `https://huggingface.co/docs/transformers/chat_templating_multimodal` | Apache-2.0 | Permissive |
+| `TypeScript` | `train` (`oss_docs_train_v2`) | 5 docs | `https://www.typescriptlang.org/docs/handbook/2/objects.html` | Apache-2.0 | Permissive |
+| `Valkey` | `train` (`oss_docs_train_v2`) | 5 docs | `https://valkey.io/` | BSD-3-Clause | Permissive |
+| `Vite` | `train` (`oss_docs_train_v2`) | 5 docs | `https://vite.dev/` | MIT | Permissive |
+| `dbt` | `train` (`oss_docs_train_v2`) | 5 docs | `https://docs.getdbt.com/` | Apache-2.0 | Permissive |
+| `gRPC` | `train` (`oss_docs_train_v2`) | 5 docs | `https://grpc.io/docs/` | Apache-2.0 | Permissive |
+| `llama.cpp` | `train` (`oss_docs_train_v2`) | 0 docs kept in v2 crawl | `https://github.com/ggml-org/llama.cpp/` | MIT | Permissive |
+| `DuckDB` | `eval` (`oss_grounded_eval_40`) | 10 workspaces | `https://duckdb.org/docs/2.0/guides/file_formats/parquet_import.html` | MIT | Permissive |
+| `OpenTelemetry` | `eval` (`oss_grounded_eval_40`) | 10 workspaces | `https://opentelemetry.io/docs/concepts/components` | Apache-2.0 | Permissive |
+| `Polars` | `eval` (`oss_grounded_eval_40`) | 10 workspaces | `https://docs.pola.rs/user-guide/lazy/execution` | MIT | Permissive |
+| `vLLM` | `eval` (`oss_grounded_eval_40`) | 10 workspaces | `https://docs.vllm.ai/en/v0.10.1.1/examples/offline_inference/audio_language.html` | Apache-2.0 | Permissive |
+| `Actix` | `eval` (`realworld_mem_eval_120`) | 3 workspaces (12 prompts) | `https://actix.rs/docs/` | MIT | Permissive |
+| `Caddy` | `eval` (`realworld_mem_eval_120`) | 2 workspaces (8 prompts) | `https://caddyserver.com/docs/` | Apache-2.0 | Permissive |
+| `CockroachDB` | `eval` (`realworld_mem_eval_120`) | 3 workspaces (12 prompts) | `https://www.cockroachlabs.com/docs/` | CockroachDB Software License (software) / CC-BY-4.0 (docs) [tag: Apache-2.0] | Source-Available (software; NOT permissive) |
+| `Drizzle` | `eval` (`realworld_mem_eval_120`) | 3 workspaces (12 prompts) | `https://orm.drizzle.team/docs/` | Apache-2.0 | Permissive |
+| `Hatch` | `eval` (`realworld_mem_eval_120`) | 2 workspaces (8 prompts) | `https://hatch.pypa.io/` | MIT | Permissive |
+| `Litestar` | `eval` (`realworld_mem_eval_120`) | 2 workspaces (8 prompts) | `https://docs.litestar.dev/` | MIT | Permissive |
+| `Nuxt` | `eval` (`realworld_mem_eval_120`) | 3 workspaces (12 prompts) | `https://nuxt.com/docs/` | MIT | Permissive |
+| `Playwright` | `eval` (`realworld_mem_eval_120`) | 2 workspaces (8 prompts) | `https://playwright.dev/docs/` | Apache-2.0 | Permissive |
+| `Prisma` | `eval` (`realworld_mem_eval_120`) | 2 workspaces (8 prompts) | `https://www.prisma.io/docs/` | Apache-2.0 | Permissive |
+| `SQLite` | `eval` (`realworld_mem_eval_120`) | 0 workspaces in sampled 30 (`crawl_v2_oss` prefix configured) | `https://www.sqlite.org/` | Public-Domain | Public Domain |
+| `Svelte` | `eval` (`realworld_mem_eval_120`) | 2 workspaces (8 prompts) | `https://svelte.dev/docs/` | MIT | Permissive |
+| `Traefik` | `eval` (`realworld_mem_eval_120`) | 2 workspaces (8 prompts) | `https://doc.traefik.io/traefik/` | MIT | Permissive |
+| `Vitest` | `eval` (`realworld_mem_eval_120`) | 1 workspaces (4 prompts) | `https://vitest.dev/` | MIT | Permissive |
+| `Zig` | `eval` (`realworld_mem_eval_120`) | 2 workspaces (8 prompts) | `https://ziglang.org/` | MIT | Permissive |
+| `uv` | `eval` (`realworld_mem_eval_120`) | 1 workspaces (4 prompts) | `https://docs.astral.sh/uv/` | MIT | Permissive |

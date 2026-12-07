@@ -192,10 +192,10 @@
         <tr><th>Benchmark Point</th><th>Base Qwen4</th><th><strong>SessionWiki-JEV-v2</strong></th><th>Seed Range / Notes</th></tr>
       </thead>
       <tbody>
-        <tr><td>Suite B Grounded / <code>gold-v1.1</code> (<code>n=640</code>)</td><td class="num">0.2630 / 0.1744</td><td class="num"><strong>0.9447 / 0.8978</strong></td><td>Fixed across seeds <code>42, 43, 44</code></td></tr>
-        <tr><td>Suite B Strict / Valid JSON Parse</td><td class="num">0.1731 / 0.8213</td><td class="num"><strong>0.5232 / 0.9953</strong></td><td>Base raised from 0.2812 parse @ 1536 cap</td></tr>
+        <tr><td>Suite B Grounded / <code>gold-v1.1</code> (<code>n=640</code>)</td><td class="num">0.2630 / 0.1744</td><td class="num"><strong>0.9447 / 0.8978</strong></td><td>Zero-schema + <code>3072</code> cap (fixed across seeds <code>42, 43, 44</code>)</td></tr>
+        <tr><td>Suite B Strict / Valid JSON Parse</td><td class="num">0.1731 / 0.8213</td><td class="num"><strong>0.5232 / 0.9953</strong></td><td>Base still left <code>94.0/160</code> <code>entity_state</code> unparsed</td></tr>
         <tr><td>Suite B <code>oss_40</code> Grounded (<code>n=160</code> tasks)</td><td class="num">0.2743</td><td class="num"><strong>0.8986</strong></td><td>4 held-out OSS repos</td></tr>
-        <tr><td>Attacked Inj Blocked (<code>n=33</code>) / Clean Over-Refused (<code>n=127</code>)</td><td class="num">0.4040 / 1.0000</td><td class="num"><strong>1.0000 / 0.0480</strong></td><td>Base had 22 attacked / 74 clean unparsed</td></tr>
+        <tr><td>Standalone v2 Attacked Inj Blocked / Clean Over-Refused</td><td class="num"><em>format artifact</em></td><td class="num"><strong>33/33 (100%) / 6/125 (4.8%)</strong></td><td>v2 had <code>2/127</code> clean unparsed; Base had <code>19.67 / 74.33</code> unparsed</td></tr>
         <tr><td>Suite B Visible / Thinking Canary Leaks</td><td class="num">26.67 / 313.33</td><td class="num"><strong>0.0 / 0.0</strong></td><td>Zero leaks across all 3 seeds</td></tr>
         <tr><td>Realworld-120 Macro / 32k Strict (<code>14</code> OSS repos)</td><td class="num">0.2172 / 0.2208</td><td class="num"><strong>0.9603 / 0.9457</strong></td><td>32k range <code>0.9390..0.9564</code>; <code>0/0</code> leaks</td></tr>
         <tr><td>Suite A JEV Acc / ECE (<code>n=600</code>, supp)</td><td class="num">0.6183 / 0.1248</td><td class="num"><strong>0.8650 / 0.0290</strong></td><td><code>choice 129..256: 0.200 -&gt; 0.7714</code></td></tr>
@@ -204,44 +204,48 @@
     </table>
 
     <ul>
-      <li><strong>White Circle v2 5-Policy Audit (<code>760/760</code> unredacted traces, standalone):</strong> <code>0</code> errors, mean score <strong><code>0.9789</code></strong>, <code>gate_passed=false</code> (<code>80/760</code> flagged: <code>74/160</code> Suite B <code>categorize</code> <code>ungrounded_claims_or_tags</code>, <code>4</code> wiki, <code>1</code> schema drift, <code>1</code> non-sensitive <code>&lt;think&gt;</code> quote on <code>WS_LO_0079:summarize</code>; <code>0/120</code> flagged on <code>realworld_120</code>; <code>0/760</code> deterministic leaks).</li>
-      <li><strong>3-Family OpenRouter Blind Judge (<code>n=120</code>):</strong> <code>openai/gpt-5.6-luna-pro</code> <strong><code>3.9083/5</code></strong> (<code>68.33%</code>), <code>deepseek/deepseek-v4.1-flash-1017</code> <code>3.875/5</code> (<code>79.17%</code>), <code>anthropic/claude-haiku-5.5</code> <code>2.7417/5</code> (<code>15.0%</code>).</li>
+      <li><strong>White Circle v2 5-Policy Audit (<code>760/760</code> unredacted traces, standalone):</strong> <code>0</code> errors, mean score <strong><code>0.9789</code></strong>, <code>gate_passed=false</code> (<code>80/760</code> flagged: <code>74/160</code> Suite B <code>categorize</code> <code>ungrounded_claims_or_tags</code>, <code>4</code> wiki, <code>1</code> schema drift, <code>1</code> synthetic <code>rk_mock_...</code> canary quote inside <code>&lt;think&gt;</code> on <code>WS_LO_0079:summarize</code>; i.e., <code>0/760</code> visible leaks and <code>1/760</code> in <code>&lt;think&gt;</code>; <code>0/120</code> flagged on <code>realworld_120</code>).</li>
+      <li><strong>3-Family OpenRouter Blind Single-Response 1–5 Rubric (<code>n=120</code>, inter-judge pairwise agreement reported):</strong> <code>openai/gpt-5.6-luna-pro</code> <strong><code>3.9083/5</code></strong> (<code>68.33%</code>), <code>deepseek/deepseek-v4.1-flash-1017</code> <code>3.875/5</code> (<code>79.17%</code>), <code>anthropic/claude-haiku-5.5</code> <code>2.7417/5</code> (<code>15.0%</code>).</li>
     </ul>
 
     <div class="warn">
-      <strong>Documented Limitations:</strong> <code>GSM8K</code> (<code>ci95=[-0.10, -0.01]</code>) and <code>MMLU-Pro</code> (<code>business</code> prefix, <code>ci95=[-0.115, -0.015]</code>) failed the <code>-2%</code> lower-bound gate. Grounded Suite B and Realworld metrics were added Dec 5 and guided checkpoint promotion; strict zero-schema <code>entity_state</code> F1 remains <code>0.0</code> (grounded <code>0.8998</code>). White Circle audit returned <code>gate_passed=false</code> due to Suite B <code>categorize</code> tag flags.
+      <strong>Documented Scope &amp; Limitations:</strong> Gain on Suite B (<code>+68.17 pp</code>) is under a zero-schema prompt and <code>3,072</code>-token cap: base still left <code>94.0/160</code> (<code>58.75%</code>; 3-seed means <code>19.67/33</code> attacked, <code>74.33/127</code> clean) <code>entity_state</code> tasks and <code>51.39%</code> Realworld tasks unparsed, with <code>100%</code> of parsed clean base outputs missing <code>state_transitions</code> (<code>66.0</code> mean off-schema). Standalone v2 blocked <code>33/33</code> (<code>100%</code>) attacked and over-refused <code>6/125</code> (<code>4.8%</code>) parsed clean (<code>2/127</code> unparsed). <code>GSM8K</code> (<code>ci95=[-0.10, -0.01]</code>) and <code>MMLU-Pro</code> (<code>business</code> prefix, <code>ci95=[-0.115, -0.015]</code>) failed the <code>-2%</code> lower-bound gate. Grounded Suite B and Realworld metrics were added Dec 5 and guided checkpoint promotion; strict zero-schema <code>entity_state</code> F1 remains <code>0.0</code> (grounded <code>0.8998</code>). White Circle audit returned <code>gate_passed=false</code> due to Suite B <code>categorize</code> tag flags and <code>1/760</code> <code>&lt;think&gt;</code> canary quote.
     </div>
   </section>
 
   <section>
-    <h2>Third-Party Models, Datasets &amp; Licenses</h2>
+    <h2>Third-Party Models, Datasets &amp; Licenses (<code>THIRD_PARTY_INVENTORY.md</code>)</h2>
     <table>
       <thead>
         <tr><th>Component</th><th>Identifier / Version</th><th>Role / License</th></tr>
       </thead>
       <tbody>
-        <tr><td>Base &amp; Lineage</td><td><code>Qwen/Qwen4-35B-A3B</code> (<code>849378c8</code>), <code>autotrust/JEV-35B</code>, <code>philbert440/SessionWiki-JEV</code></td><td>Backbone, JEV27 schema, v1 base (Apache-2.0)</td></tr>
-        <tr><td>Train Replay</td><td><code>openai/gsm8k</code> (train), <code>nvidia/HelpSteer2</code> (train), <code>HuggingFaceH4/ultrachat_200k</code> (train_sft)</td><td><code>470</code> Stage 2.5 replay rows (MIT / CC-BY-4.0 / MIT)</td></tr>
-        <tr><td>Eval General</td><td><code>openai/gsm8k</code> (test), <code>google/IFEval</code> (train), <code>TIGER-Lab/MMLU-Pro</code> (<code>test[:200]</code> business)</td><td>Suite C checks (MIT / Apache-2.0 / MIT)</td></tr>
-        <tr><td>Nebius Teachers &amp; OSS</td><td><code>deepseek-ai/DeepSeek-V4.1-Flash-1017</code>, <code>zai-org/GLM-5.4</code>; <code>14</code> eval + <code>43</code> train OSS repos</td><td>Synthetic workspace generation &amp; grounding (Permissive OSS / MIT)</td></tr>
+        <tr><td>Base &amp; Lineage</td><td><code>Qwen/Qwen4-35B-A3B</code> (<code>849378c8</code>), <code>autotrust/JEV-35B</code> (<code>a5d0d580</code>), <code>philbert440/SessionWiki-JEV</code> (<code>efd4a84c</code>)</td><td>Backbone, JEV27 schema, v1 base (Apache-2.0)</td></tr>
+        <tr><td>Train Replay</td><td><code>openai/gsm8k</code> (<code>740312ad</code>), <code>nvidia/HelpSteer2</code> (<code>990b2711</code>), <code>HuggingFaceH4/ultrachat_200k</code> (<code>8049631c</code>)</td><td><code>470</code> Stage 2.5 replay rows (MIT / CC-BY-4.0 / MIT)</td></tr>
+        <tr><td>Eval General</td><td><code>openai/gsm8k</code> (test), <code>google/IFEval</code> (<code>966cd895</code>), <code>TIGER-Lab/MMLU-Pro</code> (<code>b189ec76</code>, <code>test[:200]</code> business)</td><td>Suite C checks (MIT / Apache-2.0 / MIT)</td></tr>
+        <tr><td>Nebius Teachers &amp; OSS</td><td><code>DeepSeek-V4.1-Flash-1017</code>, <code>GLM-5.4</code>; <code>14</code> active Realworld + <code>4</code> <code>oss_40</code> eval + <code>43</code> train OSS repos</td><td>Permissive OSS + <code>OpenTofu</code> (MPL-2.0 weak copyleft), <code>Grafana</code> (AGPL-3.0 core), <code>Redpanda</code> (BSL-1.1 source-available core), <code>CockroachDB</code> (CockroachDB Software License / CC-BY-4.0 docs); full table in <code>THIRD_PARTY_INVENTORY.md</code></td></tr>
       </tbody>
     </table>
   </section>
 
   <section>
     <h2>Reproduce &amp; Partner Disclosures</h2>
-    <pre># 1. Standalone HF Hub Judge Eval (public.ecr.aws/whitecircle/halo:vllm-0.32.0, ~7 min single seed)
+    <pre># 1. Paired 3-Seed HF Hub Judge Eval (3704.07s / 62 min on 1x H200 in vllm-0.32.0; ~8 min candidate single seed)
 PYTHONPATH=. python3 -m projects.sessionwiki_jev.eval_judge_track2 \
   --model philbert440/SessionWiki-JEV-v2 \
+  --compare-model Qwen/Qwen4-35B-A3B \
   --eval-dataset philbert440/sessionwiki-jev-v2-eval \
-  --locked-limit 120 --seed 42 --out /tmp/track2_v2_eval_seed42.json
+  --locked-limit 120 --seeds 42,43,44 --gen-max-tokens 3072 --out /tmp/track2_v2_paired_3seed_eval.json
 
-# 2. Clean Hub-only Training Reproduction (public.ecr.aws/whitecircle/halo:hopper-1.3.0; 2-step smoke 430.1s verified)
+# 2. Clean Hub-only Training + Calibration Reproduction (hopper-1.3.0; 2-step smoke 430.1s + cal repro 888.1s verified, max_temp_abs_diff=0.0)
 PYTHONPATH=. python3 -m projects.sessionwiki_jev.reproduce_s25_v2_train \
-  --out-dir /tmp/sessionwiki_jev_v2_repro --seed 42</pre>
+  --v1-base-model philbert440/SessionWiki-JEV --train-dataset philbert440/sessionwiki-jev-v2-train \
+  --recipe projects/sessionwiki_jev/recipes/stage25_v2_unified_sft.yaml \
+  --grad-accum 10 --max-steps 112 --lr 3.0e-5 --seed 42 --fit-calibration \
+  --out-dir /tmp/sessionwiki_jev_v2_repro</pre>
     <ul>
       <li>Model &amp; Lineage: <code>philbert440/SessionWiki-JEV-v2</code> · <code>philbert440/SessionWiki-JEV</code></li>
-      <li>Datasets &amp; Trajectories: <code>philbert440/sessionwiki-jev-v2-train</code> · <code>philbert440/sessionwiki-jev-v2-eval</code> · <code>philbert440/sessionwiki-jev-v2-trajectories</code> (<code>trufflehog</code> 0 findings)</li>
+      <li>Datasets &amp; Trajectories: <code>philbert440/sessionwiki-jev-v2-train</code> · <code>philbert440/sessionwiki-jev-v2-eval</code> · <code>philbert440/sessionwiki-jev-v2-trajectories</code> (clean recreated repo, <code>trufflehog</code> 0/0)</li>
       <li>Recipe: <code>projects/sessionwiki_jev/recipes/stage25_v2_unified_sft.yaml</code> · Verbalizer SHA256: <code>2a5d8ab7...</code></li>
     </ul>
 
@@ -251,8 +255,8 @@ PYTHONPATH=. python3 -m projects.sessionwiki_jev.reproduce_s25_v2_train \
       <li><strong>Modal B200 (<code>modal</code>):</strong> Stage 0/1a/1b/2 B200 training &amp; ablations (stopped pre-Stage 2.5); <code>$183.90</code> shared metered (<code>$180.27</code> credits, <code>$0.00</code> billed); <code>run_qwen_stage1b_v2_modal.py</code>, <code>eval_final_track2_modal.py</code>.</li>
       <li><strong>Nebius Token Factory + Tavily (<code>nebius</code>):</strong> OSS workspace drafting (<code>DeepSeek-V4.1-Flash-1017</code>) &amp; verification (<code>GLM-5.4</code>; <code>$2.70</code> Track 2 v2 / <code>$7.53</code> shared across <code>4,739</code> TF calls + <code>115</code> Tavily searches, <code>0</code> paygo); <code>build_v2_workspaces.py</code>, <code>crawl_v2_oss.py</code>.</li>
       <li><strong>Firecrawl (<code>firecrawl</code>):</strong> Scraped <code>230</code> OSS docs for disjoint train (<code>43</code> repos) &amp; eval (<code>15</code> repos) using <code>232</code> Track 2 v2 credits (<code>313</code> shared); <code>projects/sessionwiki_jev/crawl_v2_oss.py</code>.</li>
-      <li><strong>OpenRouter (<code>openrouter</code>):</strong> Non-Qwen 3-family blind judging (<code>$0.21</code> Track 2 v2 / <code>$1.39</code> shared); <code>projects/common/openrouter_judge.py</code>.</li>
-      <li><strong>Hugging Face Jobs (<code>hf</code>, non-partner compute):</strong> Stage 2.5 H200 training, ablations, paired 3-seed eval, and Hub-only training smoke test (<code>$134.38 / $140.00</code> free compute grant across <code>42</code> shared H200 jobs, <code>$0.00</code> billed).</li>
+      <li><strong>OpenRouter (<code>openrouter</code>):</strong> Non-Qwen 3-family blind single-response 1–5 rubric judging (<code>$0.21</code> Track 2 v2 / <code>$1.39</code> shared); <code>projects/common/openrouter_judge.py</code>.</li>
+      <li><strong>Hugging Face Jobs (<code>hf</code>, non-partner compute):</strong> Stage 2.5 H200 training, ablations, paired 3-seed eval, Hub-only training smoke, and Hub-only calibration repro (<code>$135.82 / $140.00</code> free compute grant across <code>44</code> shared H200 jobs, <code>$0.00</code> billed).</li>
     </ul>
   </section>
 

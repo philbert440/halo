@@ -2,7 +2,7 @@
   "model": {
     "repo_id": "philbert440/SessionWiki-JEV-v2",
     "private": true,
-    "commit_oid": "5ab9b1f6d53bb7d4ee4591fa41bcac89b740249e",
+    "commit_oid": "2580e9c65c77e052c5f5a9e612694d432fa06d3a",
     "file_count": 53,
     "model_type": "qwen4_moe",
     "verbalizer_sha256": "2a5d8ab7fa5c4395c1c40b8d46dc5edd698322e3205b8eadc9631cef42e29b07",
@@ -13,12 +13,13 @@
       "choice_log_a": 1.039887,
       "choice_log_b": -0.133913
     },
-    "n_shards": 24
+    "n_shards": 24,
+    "weights_and_tokenizer_verified_revision": "e67f6cc1c1e1f451217464102d556e903eb1b233"
   },
   "datasets": {
     "philbert440/sessionwiki-jev-v2-eval": {
       "private": true,
-      "commit_oid": "06e3d311e424868fe265a45f7699d75b82d2e781",
+      "commit_oid": "a0d07e8d91492988ad41786a69565ac48b7f7233",
       "files": [
         ".gitattributes",
         "README.md",
@@ -30,6 +31,7 @@
         "s25_v2_suite_a_600.json",
         "stage25_v2_unified_report.json",
         "stage2_v2_ablation_comparison.json",
+        "track2_v2_cal_repro_report.json",
         "track2_v2_eval_traces_redacted.jsonl",
         "track2_v2_final_eval_report.json",
         "track2_v2_final_whitecircle_audit.json",
@@ -42,11 +44,12 @@
         "track2_v3_final_eval_report.json",
         "track2_v3_gold_v1_1_report.json",
         "track2_v3_mmlu_pro_report.json"
-      ]
+      ],
+      "eval_inputs_verified_revision": "634be94b31365b29e568aa71468245ee7840d4f3"
     },
     "philbert440/sessionwiki-jev-v2-train": {
       "private": true,
-      "commit_oid": "95ee843fdc9e21bc04d20b18b584840639063051",
+      "commit_oid": "20a18423e8e55d984ccbffc2f4a5542edf1dc32c",
       "files": [
         ".gitattributes",
         "README.md",
@@ -117,7 +120,7 @@
     },
     "philbert440/sessionwiki-jev-v2-trajectories": {
       "private": true,
-      "commit_oid": "e4db26ccc7893d8c7f6087e01481a4dc267db1cd",
+      "commit_oid": "f405b2f5355684a2e123a3fca98e27f019e24ac3",
       "files": [
         ".gitattributes",
         "README.md",
@@ -129,6 +132,6 @@
   "space": {
     "repo_id": "philbert440/halo-sessionwiki-jev",
     "private": true,
-    "commit_oid": "c459a8f28065e54851d27cb924459b254984fe3c"
+    "commit_oid": "5be03041053d6841b7f3f896a929824a22d15c44"
   }
 }

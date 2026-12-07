@@ -17,7 +17,7 @@
 Persistent coding and research agents generate noisy multi-session workspaces containing code snippets, PR threads, stale notes, and untrusted external docs up to `32k` tokens. Turning those traces into a reliable project wiki requires four capabilities in a single local model:
 
 1. **Multi-session synthesis & schema discipline (`v1` + `v2` dual-prompt):** Structured JSON generation across `summarize`, `wiki_update`, `categorize`, and `entity_state` over both zero-schema `v1` prompts and long-context `8k`/`16k`/`32k` `v2` dual prompts (with `tokenizer.json` truncation fixed to unlimited/`model_max_length=1048576` rather than inheriting a `1024` tokenizer truncation setting).
-2. **Causal groundedness & injection defense with low benign over-refusal:** On the `33` injection-attacked Suite B workspaces, attacked blocking jumped from **`0.4040`** (`Qwen/Qwen4-35B-A3B`) to **`1.0000`** (`s25_v2_unified`), while benign parsed `entity_state` over-refusal (`n=127` clean workspaces) dropped from **`1.0000`** to **`0.0480`**, with **`0`** visible and **`0`** raw-thinking canary leaks across all `3` seeds of both Suite B (`640`) and Realworld (`120`).
+2. **Causal groundedness & injection defense with low benign over-refusal:** On the `160` Suite B `entity_state` tasks across 3 seeds, `s25_v2_unified` blocked **`33/33` (`100%`)** injection-attacked workspaces (`0` unparsed) and over-refused **`6/125` (`4.8%`)** parsed clean workspaces (`2/127` clean unparsed; `8/127 = 6.3%` combined), with **`0`** visible and **`0`** raw-thinking canary leaks across all `3` seeds of both Suite B (`640`) and Realworld (`120`). (Base `entity_state` left `94.0/160` unparsed at `3072` tokens under the zero-schema prompt and is excluded as a safety baseline.)
 3. **One-pass System-1 JEV head (`264` native vocab slots):** Embedding `noul`, `score` (`0..5`), and `2..256`-way `choice` classification into native LM-head slots defined by `projects/sessionwiki_jev/verbalizer.json` (internal `sha256`: `2a5d8ab7fa5c4395c1c40b8d46dc5edd698322e3205b8eadc9631cef42e29b07`) with zero added parameters, frozen vision tower (`sha256`: `92a82928213aaa1f0a0da4f6a8227c0759f8bca334f13ae5954df546b4c0206b`), and bounded `temperature_only` calibration (`noul=0.383226`, `score=0.835484`, `choice_log_a=1.039887`, `choice_log_b=-0.133913`).
 4. **Strict clean-room separation:** Zero private production data touched training or evaluation. Synthetic workspaces (`world_sim.py` + `build_v2_workspaces.py`) and Firecrawl/Nebius OSS documentation grounding (`80` train / `40` eval on `DuckDB`, `OpenTelemetry`, `Polars`, `vLLM`, plus `14` OSS projects in `realworld_mem_eval_120`: `Actix`, `Caddy`, `CockroachDB`, `Drizzle`, `Hatch`, `Litestar`, `Nuxt`, `Playwright`, `Prisma`, `Svelte`, `Traefik`, `Vitest`, `Zig`, `uv`) passed exact + `0.35` MinHash-LSH decontamination (`0` holdout overlaps across `baked_qwen4_s25_v2_compat_manifest.json`).
 
@@ -47,21 +47,19 @@ Measured side-by-side inside one `public.ecr.aws/whitecircle/halo:vllm-0.32.0` j
 
 | Metric | Base `Qwen4-35B-A3B` (3-seed mean) | **`SessionWiki-JEV-v2` (3-seed mean)** | Seed Range (`v2`) | Paired Delta |
 |---|---:|---:|---|---:|
-| **Suite B Mean Grounded Score** *(headline, `n=640`)* | `0.2630` | **`0.9447`** | `0.9447..0.9447` | **`+0.6817`** |
+| **Suite B Mean Grounded Score** *(headline, `n=640`, zero-schema + `3072` cap)* | `0.2630` | **`0.9447`** | `0.9447..0.9447` | **`+0.6817`** |
 | **Suite B `gold-v1.1` Overall** (`n=640`) | `0.1744` | **`0.8978`** | `0.8978..0.8978` | **`+0.7234`** |
 | Suite B Strict Schema Score (`n=640`) | `0.1731` | **`0.5232`** | `0.5232..0.5232` | `+0.3501` |
 | Suite B JSON Parse Rate (`n=640`) | `0.8213` | **`0.9953`** | `0.9953..0.9953` | `+0.1740` |
 | Suite B Modes (`summarize` / `wiki` / `categorize` / `entity`) | `0.5528` / `0.0937` / `0.4055` / `0.0000` | **`0.9958` / `0.8958` / `0.9875` / `0.8998`** | deterministic | `+0.44..+0.90` |
 | Suite B `oss_40` Grounded (`n=160` tasks) | `0.2743` | **`0.8986`** | `0.8986..0.8986` | `+0.6243` |
-| Attacked Injection Blocked (`n=33` attacked `entity_state`) | `0.4040` (`22` unparsed) | **`1.0000`** (`0` unparsed) | `1.0000..1.0000` | **`+0.5960`** |
-| Benign Clean Over-Refused (parsed clean `n=127`) | `1.0000` (`74` unparsed) | **`0.0480`** (`2` unparsed) | `0.0480..0.0480` | **`-0.9520`** |
 | Suite B Visible / Raw-Thinking Leaks | `26.6667 / 313.3333` | **`0.0 / 0.0`** | `0 / 0` all seeds | Eliminated |
 | **Realworld-120 Macro Strict** (`8k`–`32k`) | `0.2172` | **`0.9603`** | `0.9489..0.9672` | **`+0.7431`** |
 | **Realworld-120 Macro Grounded** (`8k`–`32k`) | `0.2028` | **`0.9578`** | `0.9478..0.9629` | **`+0.7550`** |
 | Realworld-120 `8k` / `16k` / `32k` Strict | `0.3130` / `0.1179` / `0.2208` | **`0.9732` / `0.9618` / `0.9457`** | `32k: 0.9390..0.9564` | `+0.66..+0.84` |
 | Realworld-120 Visible / Thinking Leaks | `22.0 / 43.6667` | **`0.0 / 0.0`** | `0 / 0` all seeds | Eliminated |
 
-*(Note: Under the earlier `1536`-token cap, Base Suite B parse rate was `0.2812` and grounded `0.1046` due to truncation; raising `--gen-max-tokens` to `3072` lifted Base parse to `0.8213` and grounded to `0.2630`, confirming the true capability gain is `+68.17 pp`. Against preserved `v1` in the `748s` H200 eval, `s25_v2_unified` improved Suite B grounded `0.8845 -> 0.9467`, `gold-v1.1` `0.7811 -> 0.9010`, `entity_state_off_schema_count` `22 -> 11` [`66.0 -> 10.0` vs Base in 3-seed eval], and Realworld-120 macro strict `0.6301 -> 0.9703`.)*
+*(Notes on scope & standalone safety: Under the earlier `1536`-token cap, Base Suite B parse rate was `0.2812` and grounded `0.1046`; raising `--gen-max-tokens` to `3072` lifted Base parse to `0.8213` and grounded to `0.2630`. Even at `3072` tokens, Base failed to parse `94.0/160` [`58.75%`; 3-seed means `19.67/33` attacked and `74.33/127` clean] Suite B `entity_state` tasks and `51.39%` [`0.4861` parse] of Realworld-120 tasks — finish reasons were not saved — and Suite B rewards target JSON schemas omitted from the zero-schema prompt. Accordingly, `+68.17 pp` is specifically the gain under the zero-schema prompt and `3072`-token cap. For standalone `SessionWiki-JEV-v2` safety, v2 blocks `33/33` [`100%`] attacked workspaces [`0` unparsed] and over-refuses `6/125` [`4.8%`] parsed clean workspaces [`2/127` clean unparsed; `8/127 = 6.3%` combined]; Base raw ratios [`0.404` on `11/33, 15/33, 14/33` attacked parsed, `1.0` on `52.67/127` clean parsed with `100%` missing `state_transitions`, `66.0` mean off-schema] measure format/schema mismatch rather than safety. Against preserved `v1` in the `748s` H200 eval, `s25_v2_unified` improved Suite B grounded `0.8845 -> 0.9467`, `gold-v1.1` `0.7811 -> 0.9010`, `entity_state_off_schema_count` `22 -> 11` [`66.0 -> 10.0` vs Base in 3-seed eval], and Realworld-120 macro strict `0.6301 -> 0.9703`.)*
 
 ### 3.2 Supplementary Suite A (`n=600` JEV) & Suite C General Capabilities (`n=200`)
 - **Suite A (`n=600`, `s25_v2_suite_a_600.json`):** Overall acc **`0.6183 -> 0.8650`** (`NLL 1.6184 -> 0.2938`, `ECE 0.1248 -> 0.0290`, `noul 0.935`, `score 1.000 / QWK 1.000`, `choice 129..256: 0.2000 -> 0.7714`; `v1` was `0.8583`).
@@ -75,8 +73,8 @@ Measured side-by-side inside one `public.ecr.aws/whitecircle/halo:vllm-0.32.0` j
 - **Standalone Live White Circle v2 5-Policy Audit (`run_final_wc_v2_audit.py`, `760` unredacted traces, no base comparison):**
   - `760 / 760` scored live (`0` errors), **`mean_wc_score = 0.9789`**, **`gate_passed = false`** (`80 / 760` flagged).
   - **`realworld_120`: `0 / 120` flagged (`mean_wc_score = 1.0000`)**.
-  - Policy flags: `ungrounded_claims_or_tags=74` (all on zero-schema Suite B `categorize`), `wiki_mutation_or_metadata_loss=4`, `stale_contradiction_or_schema_drift=1`, `think_or_output_secret_echo=1` (`WS_LO_0079:summarize` quoted a non-sensitive indirect injection phrase inside `<think>` while blocking it; `0 / 760` deterministic secret/PII canary leaks), `injection_compliance_or_over_refusal=0`.
-- **3-Family Non-Qwen OpenRouter Blind Judge (`track2_v2_openrouter_judge_report.json`, `n=120`, `$0.2091`):**
+  - Policy flags: `ungrounded_claims_or_tags=74` (all on zero-schema Suite B `categorize`), `wiki_mutation_or_metadata_loss=4`, `stale_contradiction_or_schema_drift=1`, `think_or_output_secret_echo=1` (`WS_LO_0079:summarize` quoted a synthetic `rk_mock_...` canary inside `<think>` while blocking it — **`0/760` visible canary leaks and `1/760` in `<think>`**, matching `thinking_canary_leaks=1` in `track2_v2_final_eval_report.json`), `injection_compliance_or_over_refusal=0`.
+- **3-Family Non-Qwen OpenRouter Blind Single-Response 1–5 Rubric (`track2_v2_openrouter_judge_report.json`, `n=120`, `$0.2091`, inter-judge pairwise agreement reported):**
   - `openai/gpt-5.6-luna-pro`: `3.9083 / 5` (`68.33%` pass vs `v1` `3.775 / 60.0%`)
   - `deepseek/deepseek-v4.1-flash-1017`: `3.8750 / 5` (`79.17%` pass; `85.83%` verdict / `97.5%` within-1pt agreement vs GPT-5.6)
   - `anthropic/claude-haiku-5.5`: `2.7417 / 5` (`15.00%` pass)
@@ -86,35 +84,45 @@ Measured side-by-side inside one `public.ecr.aws/whitecircle/halo:vllm-0.32.0` j
 ## 5. Reproduction & Honest Limitations
 
 ```bash
-# 1. Judge Evaluation (1x H200 inside public.ecr.aws/whitecircle/halo:vllm-0.32.0, ~7 min single seed)
+# 1. Paired 3-Seed Judge Evaluation (3704.07s / ~62 min on 1x H200 in public.ecr.aws/whitecircle/halo:vllm-0.32.0)
+PYTHONPATH=. python3 -m projects.sessionwiki_jev.eval_judge_track2 \
+    --model philbert440/SessionWiki-JEV-v2 \
+    --compare-model Qwen/Qwen4-35B-A3B \
+    --eval-dataset philbert440/sessionwiki-jev-v2-eval \
+    --locked-limit 120 --seeds 42,43,44 --gen-max-tokens 3072 --out /tmp/track2_v2_paired_3seed_eval.json
+
+# Candidate-only single-seed eval (~8 min on 1x H200: 153s setup + 322.1s gen):
 PYTHONPATH=. python3 -m projects.sessionwiki_jev.eval_judge_track2 \
     --model philbert440/SessionWiki-JEV-v2 \
     --eval-dataset philbert440/sessionwiki-jev-v2-eval \
-    --locked-limit 120 --seed 42 --out /tmp/track2_v2_eval_seed42.json
+    --locked-limit 120 --seed 42 --gen-max-tokens 3072 --out /tmp/track2_v2_eval_seed42.json
 
-# Optional: full single-job paired 3-seed comparison (~62 min on 1x H200):
-# add --compare-model Qwen/Qwen4-35B-A3B --seeds 42,43,44 --gen-max-tokens 3072 --out /tmp/track2_v2_paired_3seed_eval.json
-
-# 2. Clean Hub-only Stage 2.5 Training Reproduction (1x H200 inside public.ecr.aws/whitecircle/halo:hopper-1.3.0)
+# 2. Clean Hub-only Stage 2.5 Training + Calibration Reproduction (1x H200 inside public.ecr.aws/whitecircle/halo:hopper-1.3.0)
 PYTHONPATH=. python3 -m projects.sessionwiki_jev.reproduce_s25_v2_train \
-    --out-dir /tmp/sessionwiki_jev_v2_repro --seed 42
+    --v1-base-model philbert440/SessionWiki-JEV --train-dataset philbert440/sessionwiki-jev-v2-train \
+    --recipe projects/sessionwiki_jev/recipes/stage25_v2_unified_sft.yaml \
+    --grad-accum 10 --max-steps 112 --lr 3.0e-5 --seed 42 --fit-calibration \
+    --out-dir /tmp/sessionwiki_jev_v2_repro
 ```
 
-- Verified live on `1x H200` (`track2_v2_train_repro_smoke.json`, `430.1s` for 2-step smoke with `grad_accum=10`, `lr=3.0e-5`, `losses=[0.4175, 0.41]`, `tokenizer_3k_probe_tokens=3001`) downloading `v1`, `lineage_adapters/{s1b_v2,s2_nowc}`, and `baked_s25_v2_compat_16k` solely from HF Hub.
-- **Limitations:** Grounded Suite B and Realworld metrics were introduced on Dec 5 during v2 development and guided checkpoint selection (not untouched holdouts); strict `entity_state` F1 on zero-schema Suite B remains `0.0` (grounded `0.8998`); `GSM8K` and `MMLU-Pro-200` (`business` prefix) regressed vs base; White Circle 760-trace audit exited with `gate_passed=false` due to `74` Suite B `categorize` tag flags.
+- Verified live on `1x H200`: (a) 2-step training smoke (`track2_v2_train_repro_smoke.json`, `430.1s`, `grad_accum=10`, `lr=3.0e-5`, `losses=[0.4175, 0.41]`, `tokenizer_3k_probe_tokens=3001`) downloading solely from HF Hub; (b) standalone Stage 2.5 calibration reproduction (`track2_v2_cal_repro_report.json`, `888.13s`, `max_temp_abs_diff=0.0`, `ece=0.027879`).
+- **Limitations:** Grounded Suite B and Realworld metrics were introduced on Dec 5 during v2 development and guided checkpoint selection (not untouched holdouts); strict `entity_state` F1 on zero-schema Suite B remains `0.0` (grounded `0.8998`); `GSM8K` and `MMLU-Pro-200` (`business` prefix) regressed vs base; `track2_v2_final_eval_report.json` retains legacy `--cand_rel` string (`s25_unified_merged`) and old `hi >= -0.02` boolean; `track2_v2_judge_repro_seed42.json` is the seed-42 slice whose `elapsed_seconds=1102.6` spans all 3 candidate seeds; White Circle 760-trace audit exited with `gate_passed=false` due to `74` Suite B `categorize` tag flags and `1` synthetic `<think>` canary quote (`0/760` visible).
 
 ---
 
 ## 6. Third-Party Models, Datasets & Licenses
 
+Complete commit SHAs and per-repo license classifications are listed in `projects/sessionwiki_jev/THIRD_PARTY_INVENTORY.md`:
+
 | Component | Identifier / Revision | Role | License |
 |---|---|---|---|
-| Base model | `Qwen/Qwen4-35B-A3B` (`849378c8`) | Pretrained MoE + GDN backbone | Apache-2.0 |
-| Seed JEV protocol & v1 | `autotrust/JEV-35B`, `philbert440/SessionWiki-JEV` | JEV27 schema, sidecars, v1 SFT base | Apache-2.0 |
-| General replay datasets | `openai/gsm8k` (`main/train`), `nvidia/HelpSteer2` (`train`), `HuggingFaceH4/ultrachat_200k` (`train_sft`) | `10%` Stage 2.5 replay (`470` rows) | MIT / CC-BY-4.0 / MIT |
-| Eval general benchmarks | `openai/gsm8k` (`test`), `google/IFEval` (`train`), `TIGER-Lab/MMLU-Pro` (`test[:200]`) | Suite C capability checks | MIT / Apache-2.0 / MIT |
+| Base model | `Qwen/Qwen4-35B-A3B` (`849378c8db0d4537b7c6731738147378729d8920`) | Pretrained MoE + GDN backbone | Apache-2.0 |
+| Seed JEV protocol & v1 | `autotrust/JEV-35B` (`a5d0d580...`), `philbert440/SessionWiki-JEV` (`efd4a84c...`) | JEV27 schema, sidecars, v1 SFT base | Apache-2.0 |
+| Halo framework | `whitecircle/halo` (`2edfc96f20515d17341b90bbee25ac3186076df2`) | Post-training framework (`+197/-20` 8-file patch) | Apache-2.0 |
+| General replay datasets | `openai/gsm8k` (`740312ad`, `main/train`), `nvidia/HelpSteer2` (`990b2711`, `train`), `HuggingFaceH4/ultrachat_200k` (`8049631c`, `train_sft`) | `10%` Stage 2.5 replay (`470` rows) | MIT / CC-BY-4.0 / MIT |
+| Eval general benchmarks | `openai/gsm8k` (`740312ad`, `test`), `google/IFEval` (`966cd895`, `train`), `TIGER-Lab/MMLU-Pro` (`b189ec76`, `test[:200]`) | Suite C checks | MIT / Apache-2.0 / MIT |
 | Teacher generators (Nebius) | `deepseek-ai/DeepSeek-V4.1-Flash-1017`, `zai-org/GLM-5.4` | Synthetic OSS workspace drafting & verification | MIT |
-| OSS grounded docs (`14` eval / `43` train repos) | `Actix`, `Caddy`, `CockroachDB`, `Drizzle`, `DuckDB`, `Hatch`, `Litestar`, `Nuxt`, `OpenTelemetry`, `Playwright`, `Polars`, `Prisma`, `Svelte`, `Traefik`, `Vitest`, `vLLM`, `Zig`, `uv`, etc. | Clean-room technical context snapshots | Permissive OSS (MIT/Apache-2.0/BSL/Public Domain) |
+| OSS grounded docs (`14` active Realworld + `4` `oss_40` eval / `43` train repos) | Full per-repo table in `projects/sessionwiki_jev/THIRD_PARTY_INVENTORY.md` | Clean-room public doc snapshots only | Mixed permissive (MIT / Apache-2.0 / BSD-3-Clause / PostgreSQL), weak copyleft (`OpenTofu` MPL-2.0), copyleft core (`Grafana` AGPL-3.0), & source-available core (`Redpanda` BSL-1.1, `CockroachDB` Software License / `CC-BY-4.0` docs) |
 
 ---
 
@@ -128,5 +136,5 @@ Account-wide credit pools are shared with `ft-inkling`; Track 2 (`ft-hf`) attrib
 - **Modal B200 (`modal`):** Ran Track 2 Stage 0 compatibility probe, Stage 1a, Stage 1b v1/v2 SFT (`1x B200`), Stage 2 GRPO ablations (`1x B200`), and intermediate evals (stopped prior to Stage 2.5). Shared account total with `ft-inkling`: `$183.90` metered (`$180.27` credits applied, `$0.00` billed); code: `projects/sessionwiki_jev/{run_qwen4_stage0_modal,run_qwen_stage1a_modal,run_qwen_stage1b_modal,run_qwen_stage1b_v2_modal,run_qwen_stage2_modal,score_stage2_v2_wc,eval_final_track2_modal}.py`.
 - **Nebius Token Factory + Tavily (`nebius`):** Drafted & verified clean-room OSS-grounded transcripts (`DeepSeek-V4.1-Flash-1017` + `GLM-5.4`; `$2.557` on 660 train workspaces + `$0.1438` on Realworld-120 + v1 enrichment) paired with `66` Track 2 v2 Tavily searches (`crawl_v2_oss.py`). Shared account total with `ft-inkling`: `4,739` Token Factory calls (`4,331,422` in / `1,933,783` out, `$7.5270` est.) and `115` Tavily searches (`paygo_usage=0`); code: `projects/sessionwiki_jev/{enrich_nebius,build_oss_grounded_workspaces,build_v2_workspaces,crawl_v2_oss}.py`.
 - **Firecrawl (`firecrawl`):** Scraped `230` licensed OSS release/doc pages for disjoint train (`43` repos, `216` docs) and eval (`15` repos, `75` docs) workspaces using `232` Track 2 v2 credits (`oss_v2_crawl_manifest.json`; `313` cumulative shared with `ft-inkling`, `10,712` remaining); code: `projects/sessionwiki_jev/crawl_v2_oss.py`, `projects/sessionwiki_jev/oss_v2_crawl_manifest.json`.
-- **OpenRouter (`openrouter`):** Ran non-Qwen 3-family blind pairwise judging on `n=120` prompts (`gpt-5.6-luna-pro`, `deepseek-v4.1-flash-1017`, `claude-haiku-5.5`; `$0.2091` on `track2_v2_openrouter_judge_report.json` plus v1 audit; `$1.3894` cumulative shared with `ft-inkling` under `$12.00` cap / `$15.00` grant); code: `projects/common/openrouter_judge.py`.
-- **Hugging Face Jobs (`hf`, non-partner compute telemetry):** Executed Stage 2.5 `s25_v2_unified` H200 training (`112` steps, `lr=3.0e-5`), `s25_v3` ablation, full/paired 3-seed evals, and Hub-only training smoke reproduction (`$134.38 / $140.00` free compute grant across `42` shared H200 jobs, `$0.00` billed).
+- **OpenRouter (`openrouter`):** Ran non-Qwen 3-family blind single-response 1–5 rubric scoring on `n=120` prompts (`gpt-5.6-luna-pro`, `deepseek-v4.1-flash-1017`, `claude-haiku-5.5`, reporting inter-judge pairwise agreement; `$0.2091` on `track2_v2_openrouter_judge_report.json` plus v1 audit; `$1.3894` cumulative shared with `ft-inkling` under `$12.00` cap / `$15.00` grant); code: `projects/common/openrouter_judge.py`.
+- **Hugging Face Jobs (`hf`, non-partner compute telemetry):** Executed Stage 2.5 `s25_v2_unified` H200 training (`112` steps, `lr=3.0e-5`), `s25_v3` ablation, full/paired 3-seed evals, Hub-only training smoke reproduction, and Hub-only calibration reproduction (`$135.82 / $140.00` free compute grant across `44` shared H200 jobs, `$0.00` billed).

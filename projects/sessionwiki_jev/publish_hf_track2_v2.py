@@ -230,6 +230,7 @@ def publish_all(*, cleanup_model_staging: bool = True) -> dict[str, Any]:
         _PKG_DIR / "track2_v2_mmlu_pro_report.json",
         _PKG_DIR / "track2_v2_final_whitecircle_audit.json",
         _PKG_DIR / "track2_v2_openrouter_judge_report.json",
+        _PKG_DIR / "track2_v2_cal_repro_report.json",
         _PKG_DIR / "stage2_v2_ablation_comparison.json",
         _PKG_DIR / "track2_v3_final_eval_report.json",
         _PKG_DIR / "track2_v3_gold_v1_1_report.json",

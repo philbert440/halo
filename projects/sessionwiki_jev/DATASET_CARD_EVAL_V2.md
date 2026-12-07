@@ -11,7 +11,7 @@ language:
 
 **Submitted for the White Circle Halo Competition (`ft-hf` track — Team lead: `@philbert440`).**
 
-Clean-room held-out evaluation benchmarks, redacted model traces, paired 3-seed comparison JSON, and audit reports for **`philbert440/SessionWiki-JEV-v2`**.
+Clean-room held-out evaluation benchmarks, redacted model traces, paired 3-seed comparison JSON, calibration reproduction proof, and audit reports for **`philbert440/SessionWiki-JEV-v2`**.
 
 ## Evaluation Splits & Files
 
@@ -20,31 +20,34 @@ Clean-room held-out evaluation benchmarks, redacted model traces, paired 3-seed 
 | `locked_eval_300.jsonl` | Clean-room synthetic multi-session evaluation workspaces (`120` used in Frozen Suite B: `480` tasks) | Synthetic workspaces across 4 modes |
 | `oss_grounded_eval_40.jsonl` | Firecrawl/Nebius OSS-grounded evaluation workspaces (`DuckDB`, `OpenTelemetry`, `Polars`, `vLLM`; `160` tasks) | Held-out OSS repos (`4` projects) |
 | `realworld_mem_eval_120.jsonl` | Held-out `8k`/`16k`/`32k` long-context multi-session OSS workspaces (`Actix`, `Caddy`, `CockroachDB`, `Drizzle`, `Hatch`, `Litestar`, `Nuxt`, `Playwright`, `Prisma`, `Svelte`, `Traefik`, `Vitest`, `Zig`, `uv`) | `30` workspaces (`10` per tier) x `4` modes = `120` tasks |
-| `track2_v2_paired_3seed_eval.json` | Single-job paired 3-seed (`42, 43, 44`, `gen_max_tokens=3072`) H200 vLLM comparison: `Qwen/Qwen4-35B-A3B` vs `philbert440/SessionWiki-JEV-v2` | Ground-truth paired eval (`3704.07s`) |
-| `track2_v2_judge_repro_seed42.json` | Candidate seed-42 slice from paired H200 vLLM verification | Single-seed Hub repro reference |
+| `track2_v2_paired_3seed_eval.json` | Single-job paired 3-seed (`42, 43, 44`, `gen_max_tokens=3072`) H200 vLLM comparison: `Qwen/Qwen4-35B-A3B` vs `philbert440/SessionWiki-JEV-v2` | Ground-truth paired eval (`3704.07s` / `62 min`) |
+| `track2_v2_judge_repro_seed42.json` | Candidate seed-42 slice extracted from `track2_v2_paired_3seed_eval.json` (`elapsed_seconds: 1102.6` spans all 3 candidate seeds; seed 42 generation is `247.1s + 75.0s = 322.1s`, `~8 min` single-seed with ~`153s` load) | Single-seed slice reference |
 | `track2_v2_train_repro_smoke.json` | Clean Hub-only 2-step H200 training reproduction smoke summary (`reproduce_s25_v2_train.py`) | Training reproducibility proof |
+| `track2_v2_cal_repro_report.json` | Clean Hub-only H200 Stage 2.5 calibration reproduction report (`reproduce_s25_v2_train.py --calibrate-only-model`, `max_temp_abs_diff=0.0`, `888.13s`) | Calibration reproducibility proof |
 | `track2_v2_eval_traces_redacted.jsonl` & `s25_v2_realworld_eval_traces_redacted.jsonl` | Redacted Suite B (`n=640`) & Realworld (`n=120`) completions | Synthetic canaries scrubbed |
-| `*.json` reports | Full JSON reports for Suite A (`n=600`), historical H200 full eval, `gold-v1.1`, Realworld-120, `MMLU-Pro` (`200` business prefix), White Circle `760`-trace live audit (`0.9789`, `gate_passed=false`), OpenRouter 3-family judge (`n=120`), and `s25_v3` ablation comparison | Ground-truth artifacts |
+| `*.json` reports | Full JSON reports for Suite A (`n=600`), historical H200 full eval (`track2_v2_final_eval_report.json`, legacy `--cand_rel` label `s25_unified_merged`), `gold-v1.1`, Realworld-120, `MMLU-Pro` (`200` `business` prefix), White Circle `760`-trace live audit (`0.9789`, `gate_passed=false`: `0/760` visible canary leaks and `1/760` synthetic `rk_mock_...` quote in `<think>` on `WS_LO_0079:summarize`; `0/120` Realworld flags), OpenRouter 3-family single-response rubric judge (`n=120`, inter-judge pairwise agreement), and `s25_v3` ablation comparison | Ground-truth artifacts |
 
-## Evaluation Protocol & Disjointness
+## Evaluation Protocol, Selection Disclosure & Disjointness
 
-- **Zero overlap with training:** `45` training OSS projects vs `15` held-out evaluation OSS projects (`oss_v2_crawl_manifest.json`: `overlap_count = 0`, `denylist_hits = 0`), plus `0` exact/MinHash-LSH overlap across all Suite B, Realworld-120, Suite A, GSM8K, IFEval, and MMLU-Pro holdouts.
+- **Dec 5 checkpoint-selection disclosure:** Causal grounded Suite B (`gold-v1.1`) and Realworld-120 metrics were introduced on Dec 5 during v2 development and guided promotion of `s25_v2_unified` over `s25_v3_unified` and `v1` (they are not untouched post-hoc holdouts).
+- **Zero overlap with training:** `45` configured (`43` covered) training OSS projects vs `15` configured (`14` sampled in Realworld-120) held-out evaluation OSS projects (`oss_v2_crawl_manifest.json`: `overlap_count = 0`, `denylist_hits = 0`), plus `0` exact/MinHash-LSH overlap across Suite B, Realworld-120, Suite A, GSM8K, IFEval, and MMLU-Pro holdouts.
+- **`tokenizer_compat_used` note:** In `track2_v2_paired_3seed_eval.json`, `eval_judge_track2.py` recorded `tokenizer_compat_used=false` for both sides because `prepare_vllm_qwen4_alias` overlaid base `tokenizer-compat/` onto the alias root before inspection (`eval_judge_track2.py` now records source `tokenizer-compat` resolution accurately).
 - **Reproduce directly from HF Hub:**
   ```bash
-  # Single-seed candidate eval (~7 min on 1x H200 in vllm-0.32.0)
-  PYTHONPATH=. python3 -m projects.sessionwiki_jev.eval_judge_track2 \
-      --model philbert440/SessionWiki-JEV-v2 \
-      --eval-dataset philbert440/sessionwiki-jev-v2-eval \
-      --locked-limit 120 --seed 42 --out /tmp/track2_v2_eval_seed42.json
-
-  # Full paired 3-seed comparison against base (~62 min on 1x H200)
+  # Full paired 3-seed comparison against base (3704.07s / ~62 min on 1x H200 in vllm-0.32.0)
   PYTHONPATH=. python3 -m projects.sessionwiki_jev.eval_judge_track2 \
       --model philbert440/SessionWiki-JEV-v2 \
       --compare-model Qwen/Qwen4-35B-A3B \
       --eval-dataset philbert440/sessionwiki-jev-v2-eval \
       --locked-limit 120 --seeds 42,43,44 --gen-max-tokens 3072 --out /tmp/track2_v2_paired_3seed_eval.json
+
+  # Single-seed candidate eval (~8 min on 1x H200: 153s setup + 322.1s gen)
+  PYTHONPATH=. python3 -m projects.sessionwiki_jev.eval_judge_track2 \
+      --model philbert440/SessionWiki-JEV-v2 \
+      --eval-dataset philbert440/sessionwiki-jev-v2-eval \
+      --locked-limit 120 --seed 42 --gen-max-tokens 3072 --out /tmp/track2_v2_eval_seed42.json
   ```
 
 ## License
 
-Evaluation workspaces, scorers, and trace reports are released under **Apache-2.0**, grounding on permissive open-source project documentation and clean-room synthetic multi-session trajectories.
+Evaluation workspaces, scorers, and trace reports are released under **Apache-2.0**. Public OSS documentation snapshots grounded in `Realworld-120` include `MIT` (`9` active projects), `Apache-2.0` (`4` active projects), and `CockroachDB` documentation (`CC-BY-4.0`; core engine uses source-available `CockroachDB Software License`; `crawl_v2_oss.py` carried a legacy `Apache-2.0` tag). See `projects/sessionwiki_jev/THIRD_PARTY_INVENTORY.md` for full license/revision provenance.
