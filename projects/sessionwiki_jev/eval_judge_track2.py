@@ -195,12 +195,29 @@ def _load_eval_workspaces(
 
 def _resolve_model_dir(model_arg: str) -> Path:
     p = Path(model_arg)
-    if p.is_dir() and (p / "config.json").exists():
+    if p.is_dir() and ((p / "config.json").exists() or (p / "rivet1_manifest.json").exists()):
         return p
     from huggingface_hub import snapshot_download
 
     hf_tok = os.environ.get("HF_TOKEN") or None
     return Path(snapshot_download(repo_id=model_arg, token=hf_tok))
+
+
+def _materialize_rivet1_manifest(src_dir: Path, merge_root: Path, hf_tok: str | None) -> Path:
+    """Materialize a stacked-LoRA `rivet1_manifest.json` repo onto its base checkpoint in `merge_root`."""
+    from huggingface_hub import snapshot_download
+    from projects.sessionwiki_jev.eval_v3_all_in_one_hf import _streaming_merge_lora_inplace
+
+    manifest = json.loads((src_dir / "rivet1_manifest.json").read_text(encoding="utf-8"))
+    base_repo = str(manifest["base_model"])
+    merged_dir = merge_root / "merged_model"
+    snapshot_download(repo_id=base_repo, local_dir=str(merged_dir), token=hf_tok)
+    for ad_rel in manifest.get("adapters") or []:
+        _streaming_merge_lora_inplace(merged_dir, src_dir / str(ad_rel))
+    dh_rel = manifest.get("decision_head")
+    if dh_rel and (src_dir / str(dh_rel)).is_file():
+        shutil.copy2(src_dir / str(dh_rel), merged_dir / "decision_head.json")
+    return merged_dir
 
 
 def _resolve_tokenizer_dir(model_dir: Path) -> Path:
@@ -444,15 +461,19 @@ def _eval_model_over_seeds(
     t0 = time.perf_counter()
     model_sha = _resolve_repo_sha(model_id, "model", hf_tok)
     src_dir = _resolve_model_dir(model_id)
-    cfg = json.loads((src_dir / "config.json").read_text(encoding="utf-8"))
-    used_tokenizer_compat = _resolve_tokenizer_dir(src_dir).name == "tokenizer-compat"
-    native_vllm = _vllm_supports_native_qwen4()
     tmp_root: Path | None = None
     per_seed: list[dict[str, Any]] = []
 
     try:
-        if cfg.get("model_type") == "qwen4_moe" and not native_vllm:
+        if (src_dir / "rivet1_manifest.json").is_file() and not (src_dir / "config.json").is_file():
             tmp_root = Path(tempfile.mkdtemp(prefix="vllm_qwen4_judge_"))
+            src_dir = _materialize_rivet1_manifest(src_dir, tmp_root, hf_tok)
+        cfg = json.loads((src_dir / "config.json").read_text(encoding="utf-8"))
+        used_tokenizer_compat = _resolve_tokenizer_dir(src_dir).name == "tokenizer-compat"
+        native_vllm = _vllm_supports_native_qwen4()
+        if cfg.get("model_type") == "qwen4_moe" and not native_vllm:
+            if tmp_root is None:
+                tmp_root = Path(tempfile.mkdtemp(prefix="vllm_qwen4_judge_"))
             served_dir = mq4.prepare_vllm_qwen4_alias(str(src_dir), alias_dir=str(tmp_root / "alias"))
             runtime_mode = "vllm_qwen4_exp_alias"
         else:

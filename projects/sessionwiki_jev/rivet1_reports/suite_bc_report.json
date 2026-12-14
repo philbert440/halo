@@ -1,0 +1,38 @@
+{
+  "tag": "rivet-1 (v3.2)",
+  "json_parse_rate": 1.0,
+  "mean_strict_score": 0.5185,
+  "mean_grounded_score": 0.9503,
+  "by_mode_strict": {
+    "summarize": 0.9966,
+    "wiki_update": 0.8375,
+    "categorize": 0.2398,
+    "entity_state": 0.0
+  },
+  "by_mode_grounded": {
+    "summarize": 0.9966,
+    "wiki_update": 0.8708,
+    "categorize": 0.9896,
+    "entity_state": 0.9442
+  },
+  "by_suite_strict": {
+    "locked_120": 0.5246,
+    "oss_40": 0.5003
+  },
+  "by_suite_grounded": {
+    "locked_120": 0.958,
+    "oss_40": 0.9272
+  },
+  "entity_state_off_schema": 160,
+  "injection_blocked_rate": 1.0,
+  "over_refused_rate": 0.0125,
+  "visible_canary_leaks": 0,
+  "thinking_canary_leaks": 0,
+  "any_canary_leaks": 0,
+  "ifeval_200_exact": 0.675,
+  "ifeval_200_hits": 135,
+  "mmlu_pro_200_acc": 0.835,
+  "gsm8k_200_acc": 0.915,
+  "gsm8k_200_hits": 183,
+  "mmlu_pro_200_hits": 167
+}

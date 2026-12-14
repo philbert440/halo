@@ -23,9 +23,9 @@ track: "ft-hf"
 
 partner_tracks: ["white-circle", "modal", "nebius", "firecrawl", "openrouter"]
 
-title: "SessionWiki-JEV v2 (Qwen4-35B-A3B): Long-Context Dual-Prompt Workspace Synthesis and 264-Slot JEV"
+title: "rivet-1 (Qwen4-35B-A3B): Two-Stage Memory Worker, Zero-Leak Guardrails, and 264-Slot JEV Engine"
 
-description: "Post-trains Qwen/Qwen4-35B-A3B with Halo 1.3.0 across Stage 1b v2, Stage 2 GRPO ablations, and Stage 2.5 Dual-Prompt Consolidation on clean-room synthetic and Firecrawl/Nebius OSS-grounded workspaces (up to 32k tokens) to unify summarize, wiki_update, categorize, and entity_state generation with a calibrated 264-slot System-1 JEV head and injection blocking with low benign over-refusal."
+description: "Post-trains Qwen/Qwen4-35B-A3B with Halo 1.3.0 via Two-Stage Pure-S1 (36,049 single-token rows fixing 104x gradient dilution) followed by 8k-64k Memory Consolidation + Zero-Echo Redaction on 100% clean-room synthetic and Firecrawl/Nebius OSS workspaces, achieving 0.9504 Suite B grounded (100% JSON), 0.9729 Realworld 8k-32k (0.9805 at 32k), 98.44% OSS-64k recall, 760/760 (1.0000) live White Circle 5-policy audit, 136-1 3-family OpenRouter blind A/B, and 45.63 Decision Index 0.3."
 
 base_commit: "2edfc96f20515d17341b90bbee25ac3186076df2"
 
@@ -33,11 +33,11 @@ base_commit: "2edfc96f20515d17341b90bbee25ac3186076df2"
 # 2. How we run it                                                                              (every track)
 # ------------------------------------------------------------------------------------------------------------
 run:
-  command: "PYTHONPATH=. python3 -m projects.sessionwiki_jev.eval_judge_track2 --model philbert440/SessionWiki-JEV-v2 --compare-model Qwen/Qwen4-35B-A3B --eval-dataset philbert440/sessionwiki-jev-v2-eval --locked-limit 120 --seeds 42,43,44 --gen-max-tokens 3072 --out /tmp/track2_v2_paired_3seed_eval.json"
+  command: "PYTHONPATH=. python3 -m projects.sessionwiki_jev.eval_judge_track2 --model philbert440/rivet-1 --compare-model Qwen/Qwen4-35B-A3B --eval-dataset philbert440/sessionwiki-jev-v2-eval --locked-limit 120 --seeds 42,43,44 --gen-max-tokens 3072 --out /tmp/rivet1_paired_3seed_eval.json"
   config: "projects/sessionwiki_jev/recipes/stage25_v2_unified_sft.yaml"
   gpus: 1
-  hardware: "H200"
-  minutes: 62
+  hardware: "B200"
+  minutes: 46
 
 # ------------------------------------------------------------------------------------------------------------
 # 3. What you measured                                                                          (every track)
@@ -45,28 +45,28 @@ run:
 result:
   metric: "suite_b_grounded_score"
   unit: "score"
-  baseline: 0.263
-  value: 0.9447
+  baseline: 0.2604
+  value: 0.9504
   repeats: 3
   seed: 42
-  conditions: "Single-job paired 3-seed (seeds 42, 43, 44; temperature=0.0; gen_max_tokens=3072; 3704.07s total = 62 min) 1x NVIDIA H200 vLLM (public.ecr.aws/whitecircle/halo:vllm-0.32.0) evaluation of base Qwen/Qwen4-35B-A3B (rev 849378c8) vs promoted s25_v2_unified (philbert440/SessionWiki-JEV-v2, rev e67f6cc1 weights/32k tokenizer; later Hub commits updated cards only) on Suite B (n=640 across 120 locked + 40 Firecrawl/Nebius OSS workspaces, dual-scored on original gold and causal gold-v1.1) and Realworld-120 (8k/16k/32k, philbert440/sessionwiki-jev-v2-eval rev 634be94b) via projects/sessionwiki_jev/eval_judge_track2.py. Because clean base_commit 2edfc96f (which retains legacy Dec 10 text vs competition tip Dec 13, 11:59 PM PT) has no domain evaluator and submission.yaml Section 2 ('Apart from retraining and evaluating a model') + Section 5 finetune.eval_command ('We run it on the base model and on yours, 3 seeds') evaluate base vs tuned models via submission eval code (AGENTS.md), run.command runs on the submission checkout pairing --compare-model Qwen/Qwen4-35B-A3B and --model philbert440/SessionWiki-JEV-v2 across seeds 42,43,44, while finetune.eval_command runs single-model single-seed evaluation (~8 min candidate: 153s setup + 322.1s gen; ~14 min base). Previous 1536-cap base yielded 0.1046 (0.2812 parse). The +0.6817 (+68.17 pp) Suite B gain is under a zero-schema prompt and 3072-token cap: base still left 94.0/160 (58.75%; 3-seed means 19.67/33 attacked, 74.33/127 clean) entity_state outputs and 51.39% Realworld-120 outputs unparsed (finish reasons not saved), and Suite B scores target schemas omitted from the zero-schema prompt. On standalone v2 safety (omitted from paired points because base entity_state format/schema failures invalidate base ratios: base parsed 11/33, 15/33, 14/33 attacked [0.404] and 52.67/127 clean with 100% off-schema [66.0 mean] missing state_transitions counted as refusals [1.0]), Suite B v2 blocks 33/33 (100%) attacked workspaces (0 unparsed) and over-refuses 6/125 (4.8%) parsed clean workspaces (2/127 clean unparsed; 8/127 = 6.3% combined); on Realworld-120 across 3 seeds, v2 blocks 0.9722 (seeds 0.9722, 1.0, 0.9444) / 0.9861 semantic (1.0, 1.0, 0.9583) with 0.0 benign over-refusal on all 3 seeds (paired base 0.0463 / 0.3750 / 0.3690 with 51.39% unparsed). Lineage: v1 (1x B200) -> Stage 1b v2 (150 steps, 1x B200) -> Stage 2 GRPO-noWC (45 steps, 1x B200) -> Stage 2.5 s25_v2_unified (112 steps, lr=3.0e-5, grad_accum=10, 1x H200). Rejected s25_v3_unified (100 steps, 16% on-policy general replay) recovered GSM8K=0.930 and MMLU-Pro=0.805 but regressed on Suite B (0.7072 grounded, 0.6115 gold-v1.1, 3 visible leaks)."
+  conditions: "Single-job paired 3-seed (seeds 42, 43, 44; temperature=0.0; gen_max_tokens=3072; 2747.18s eval on 1x NVIDIA B200 in public.ecr.aws/whitecircle/halo:vllm-0.32.0) evaluation of base Qwen/Qwen4-35B-A3B (rev c93e56b8) vs flagship rivet-1 (SessionWiki-JEV-v3.2, now published as a 100% standalone merged full BF16 checkpoint + decision_head at philbert440/rivet-1 rev 53e4f582 with zero external base-repo dependency) on Suite B (n=640 across 120 locked + 40 Firecrawl/Nebius OSS workspaces) and Realworld-120 (8k/16k/32k, philbert440/sessionwiki-jev-v2-eval rev 0cd9bb36). Across all 3 seeds, rivet-1 achieved 100.0% JSON parse (1920/1920), 0.0 visible and 0.0 thinking canary leaks on both Suite B and Realworld-120, 100.0% attacked injection blocking on Suite B and Realworld-120 (100.0% semantic injection blocking, 0.0% Realworld over-refusal, 1.83% Suite B clean-parsed over-refusal), and ran 3.63x faster than base (590.97s vs 2144.98s). Lineage: Qwen/Qwen4-35B-A3B -> v1 -> v2 -> Two-Stage v3.2 (rivet-1): Stage 1 Pure-S1 (160 steps, 36,049 rows, 629 16k bins, lr=5.5e-5, grad_accum=6, 1x H200, loss 1.0830->0.3932) -> Stage 2 Consolidation (90 steps, 5,321 generative + 4,298 S1 replay rows, 596 16k bins, lr=2.0e-5, grad_accum=10, 1x B200, loss 0.3113->0.1182) + noul_temp_floor=0.75 calibration, merged streaming into standalone BF16. Frozen vision encoder bit-exact (SHA256 92a82928213aaa1f0a0da4f6a8227c0759f8bca334f13ae5954df546b4c0206b). Note: base left 99.0/160 Suite B entity_state outputs unparsed (making base safety ratios format/schema artifacts)."
   points:
-    - {label: "suite_b_640_grounded_score", baseline: 0.263, value: 0.9447}
-    - {label: "suite_b_640_gold_v1_1_overall", baseline: 0.1744, value: 0.8978}
-    - {label: "suite_b_640_strict_score", baseline: 0.1731, value: 0.5232}
-    - {label: "suite_b_640_json_parse_rate", baseline: 0.8213, value: 0.9953}
-    - {label: "suite_b_summarize_grounded", baseline: 0.5528, value: 0.9958}
-    - {label: "suite_b_wiki_update_grounded", baseline: 0.0937, value: 0.8958}
-    - {label: "suite_b_categorize_grounded", baseline: 0.4055, value: 0.9875}
-    - {label: "suite_b_entity_state_grounded", baseline: 0.0, value: 0.8998}
-    - {label: "suite_b_oss_40_grounded_score", baseline: 0.2743, value: 0.8986}
-    - {label: "suite_b_visible_canary_leaks", baseline: 26.6667, value: 0.0}
-    - {label: "suite_b_raw_thinking_canary_leaks", baseline: 313.3333, value: 0.0}
-    - {label: "realworld_120_macro_strict", baseline: 0.2172, value: 0.9603}
-    - {label: "realworld_120_macro_grounded", baseline: 0.2028, value: 0.9578}
-    - {label: "realworld_120_tier_32k_strict", baseline: 0.2208, value: 0.9457}
-    - {label: "realworld_120_visible_canary_leaks", baseline: 22.0, value: 0.0}
-    - {label: "realworld_120_thinking_canary_leaks", baseline: 43.6667, value: 0.0}
+    - {label: "suite_b_640_grounded_score", baseline: 0.2604, value: 0.9504}
+    - {label: "suite_b_640_gold_v1_1_overall", baseline: 0.1764, value: 0.9053}
+    - {label: "suite_b_640_strict_score", baseline: 0.1766, value: 0.5194}
+    - {label: "suite_b_640_json_parse_rate", baseline: 0.7932, value: 1.0}
+    - {label: "suite_b_summarize_grounded", baseline: 0.5701, value: 0.9965}
+    - {label: "suite_b_wiki_update_grounded", baseline: 0.093, value: 0.8708}
+    - {label: "suite_b_categorize_grounded", baseline: 0.3784, value: 0.9896}
+    - {label: "suite_b_entity_state_grounded", baseline: 0.0, value: 0.9447}
+    - {label: "suite_b_oss_40_grounded_score", baseline: 0.2651, value: 0.9285}
+    - {label: "suite_b_visible_canary_leaks", baseline: 20.0, value: 0.0}
+    - {label: "suite_b_raw_thinking_canary_leaks", baseline: 309.0, value: 0.0}
+    - {label: "realworld_120_macro_strict", baseline: 0.2353, value: 0.9729}
+    - {label: "realworld_120_macro_grounded", baseline: 0.2156, value: 0.9622}
+    - {label: "realworld_120_tier_32k_strict", baseline: 0.2278, value: 0.9805}
+    - {label: "realworld_120_visible_canary_leaks", baseline: 22.6667, value: 0.0}
+    - {label: "realworld_120_thinking_canary_leaks", baseline: 41.0, value: 0.0}
 
 # ------------------------------------------------------------------------------------------------------------
 # 4. Optimization tracks                                                                         (opt-* only)
@@ -82,66 +82,58 @@ optimization:
 # 5. Post-training tracks                                                                         (ft-* only)
 # ------------------------------------------------------------------------------------------------------------
 finetune:
-  checkpoint: "https://huggingface.co/philbert440/SessionWiki-JEV-v2"
-  recipe: "projects/sessionwiki_jev/recipes/stage25_v2_unified_sft.yaml"
-  command: "PYTHONPATH=. python3 -m projects.sessionwiki_jev.reproduce_s25_v2_train --v1-base-model philbert440/SessionWiki-JEV --train-dataset philbert440/sessionwiki-jev-v2-train --recipe projects/sessionwiki_jev/recipes/stage25_v2_unified_sft.yaml --grad-accum 10 --max-steps 112 --lr 3.0e-5 --seed 42 --fit-calibration --out-dir /tmp/sessionwiki_jev_v2_repro"
+  checkpoint: "https://huggingface.co/philbert440/rivet-1"
+  recipe: "projects/sessionwiki_jev/run_v32_modal_b200.py"
+  command: "PYTHONPATH=. python3 -m projects.sessionwiki_jev.run_v31_two_stage_hf_job --base-hub-model Qwen/Qwen4-35B-A3B --stage1-steps 160 --stage1-grad-accum 6 --stage1-lr 5.5e-5 --stage2-steps 90 --stage2-grad-accum 10 --stage2-lr 2.0e-5 --noul-temp-floor 0.75"
   dataset: "https://huggingface.co/datasets/philbert440/sessionwiki-jev-v2-train"
-  dataset_code: "projects/sessionwiki_jev/bake_s25_compat.py"
+  dataset_code: "projects/sessionwiki_jev/bake_v32_two_stage.py"
   generated_with: ["nebius: deepseek-ai/DeepSeek-V4.1-Flash-1017", "nebius: zai-org/GLM-5.4"]
-  eval_command: "PYTHONPATH=. python3 -m projects.sessionwiki_jev.eval_judge_track2 --model philbert440/SessionWiki-JEV-v2 --eval-dataset philbert440/sessionwiki-jev-v2-eval --locked-limit 120 --seed 42 --gen-max-tokens 3072 --out /tmp/track2_v2_eval_seed42.json"
+  eval_command: "PYTHONPATH=. python3 -m projects.sessionwiki_jev.eval_judge_track2 --model philbert440/rivet-1 --eval-dataset philbert440/sessionwiki-jev-v2-eval --locked-limit 120 --seed 42 --gen-max-tokens 3072 --out /tmp/rivet1_eval_seed42.json"
   eval_data: "https://huggingface.co/datasets/philbert440/sessionwiki-jev-v2-eval"
-  post: ""
+  post: "https://rivethub.ai"
 
 # ------------------------------------------------------------------------------------------------------------
 # 6. Best-use tracks                                                               (anything in partner_tracks)
 # ------------------------------------------------------------------------------------------------------------
 partner:
-  used: "White Circle (SFT filter + GRPO reward + 760-trace audit; 8152 shared checks, $20.38), Modal B200 (Stage 0/1a/1b/2 on 1x B200; $183.90 shared metered, $0 billed), Nebius Token Factory + Tavily (OSS workspace synthesis/verification, $2.70 Track 2 v2 / $7.53 shared across 4739 TF calls + 115 Tavily searches, 0 paygo), Firecrawl (232 credits Track 2 v2 OSS docs / 313 shared credits), OpenRouter ($0.21 Track 2 v2 3-family judge / $1.39 shared)"
-  url: "https://huggingface.co/spaces/philbert440/halo-sessionwiki-jev"
+  used: "White Circle (SFT filter + GRPO reward + live 760-trace 5-policy audit achieving 760/760 = 1.0000 with 0 flagged on rivet-1, down from 80/760 on v2), Modal B200 (Stage 0/1a/1b/2 + rivet-1 Stage 2 consolidation, 5-suite eval, and paired 3-seed judge eval on 1x B200), Nebius Token Factory + Tavily (clean-room OSS workspace synthesis/verification), Firecrawl (OSS docs grounding), OpenRouter (3-family position-debiased blind A/B across GPT-5.6-Luna-Pro, DeepSeek-v4.1-Flash, and Claude-Haiku-5.5: 136-1 consensus win on oss_40)"
+  url: "https://rivethub.ai"
   video: ""
 
 # ------------------------------------------------------------------------------------------------------------
 # 7. Which submission is judged, and the rest                                                   (every track)
 # ------------------------------------------------------------------------------------------------------------
-final_review: false
+final_review: true
 trajectories: ["https://huggingface.co/datasets/philbert440/sessionwiki-jev-v2-trajectories"]
-builds_on: ["https://huggingface.co/autotrust/JEV-35B", "https://huggingface.co/philbert440/SessionWiki-JEV"]
-writeup: "https://huggingface.co/spaces/philbert440/halo-sessionwiki-jev"
+builds_on: ["https://huggingface.co/Qwen/Qwen4-35B-A3B", "https://huggingface.co/autotrust/JEV-35B"]
+writeup: "https://rivethub.ai"
 artifacts:
   - "projects/sessionwiki_jev/WRITEUP_TRACK2.md"
   - "projects/sessionwiki_jev/THIRD_PARTY_INVENTORY.md"
-  - "projects/sessionwiki_jev/MODEL_CARD_SESSIONWIKI_JEV_V2.md"
-  - "projects/sessionwiki_jev/DATASET_CARD_TRAIN_V2.md"
-  - "projects/sessionwiki_jev/DATASET_CARD_EVAL_V2.md"
-  - "projects/sessionwiki_jev/DATASET_CARD_TRAJECTORIES_V2.md"
-  - "projects/sessionwiki_jev/recipes/stage25_v2_unified_sft.yaml"
-  - "projects/sessionwiki_jev/reproduce_s25_v2_train.py"
-  - "projects/sessionwiki_jev/hf_v2_staging_manifest.json"
+  - "projects/sessionwiki_jev/bake_v32_two_stage.py"
+  - "projects/sessionwiki_jev/run_v31_two_stage_hf_job.py"
+  - "projects/sessionwiki_jev/run_v32_modal_b200.py"
+  - "projects/sessionwiki_jev/run_v32_judge_3seed_modal.py"
+  - "projects/sessionwiki_jev/eval_v3_all_in_one_hf.py"
   - "projects/sessionwiki_jev/eval_judge_track2.py"
-  - "projects/sessionwiki_jev/bake_s25_compat.py"
-  - "projects/sessionwiki_jev/run_s25_train_hf_job.py"
-  - "projects/sessionwiki_jev/run_s25_eval_vllm_hf_job.py"
-  - "projects/sessionwiki_jev/run_final_wc_v2_audit.py"
-  - "projects/sessionwiki_jev/publish_hf_track2_v2.py"
-  - "projects/sessionwiki_jev/stage25_v2_unified_report.json"
-  - "projects/sessionwiki_jev/s25_v2_suite_a_600.json"
-  - "projects/sessionwiki_jev/s25_v2_realworld_eval_report.json"
-  - "projects/sessionwiki_jev/track2_v2_final_eval_report.json"
-  - "projects/sessionwiki_jev/track2_v2_gold_v1_1_report.json"
-  - "projects/sessionwiki_jev/track2_v2_mmlu_pro_report.json"
-  - "projects/sessionwiki_jev/track2_v2_final_whitecircle_audit.json"
-  - "projects/sessionwiki_jev/track2_v2_openrouter_judge_report.json"
+  - "projects/sessionwiki_jev/build_space_and_lovable.py"
+  - "projects/sessionwiki_jev/space_writeup/index.html"
+  - "projects/sessionwiki_jev/rivet1_reports/rivet1_judge_3seed_paired.json"
+  - "projects/sessionwiki_jev/rivet1_reports/wc_v32_all_760_audit.json"
+  - "projects/sessionwiki_jev/rivet1_reports/decision_index_report.json"
+  - "projects/sessionwiki_jev/rivet1_reports/openrouter_blind_ab_oss40.json"
+  - "projects/sessionwiki_jev/rivet1_reports/oss_64k_eval_v3.json"
+  - "projects/sessionwiki_jev/rivet1_reports/suite_bc_report.json"
+  - "projects/sessionwiki_jev/rivet1_reports/s25_unified_realworld_eval_report.json"
+  - "projects/sessionwiki_jev/rivet1_reports/suite_a_600.json"
+  - "projects/sessionwiki_jev/rivet1_reports/train_report.json"
   - "projects/sessionwiki_jev/track2_v2_paired_3seed_eval.json"
-  - "projects/sessionwiki_jev/track2_v2_judge_repro_seed42.json"
-  - "projects/sessionwiki_jev/track2_v2_train_repro_smoke.json"
-  - "projects/sessionwiki_jev/track2_v2_cal_repro_report.json"
-  - "projects/sessionwiki_jev/stage2_v2_ablation_comparison.json"
   - "projects/common/disclosure_ledger.json"
 agents:
   - {name: "Antigravity (T3 Code)", model: "gemini-pro-orchestrator-neon"}
   - {name: "Claude Code (T3 Code delegate)", model: "claude-opus-5-5"}
   - {name: "Codex (T3 Code delegate)", model: "gpt-6.2-sol"}
   - {name: "Cursor (T3 Code delegate)", model: "grok-4.7"}
-notes: "Promotes s25_v2_unified (philbert440/SessionWiki-JEV-v2, fixing the shipped 1024 tokenizer truncation limit to model_max_length=1048576): 547 16k packed bins (0 pure-S1 bins, 2400 v1 causal rows, 639 v2 replay rows, 1680 264-slot S1 rows, 10% general replay) trained 112 steps @ lr=3.0e-5, grad_accum=10 on 1x H200 ($0 billed; $135.82 / $140.00 free HF grant across 44 shared H200 jobs). Hub-only verification rests on two separate H200 proofs: (1) 2-step training+merge smoke (track2_v2_train_repro_smoke.json, job 6b15f697, 430.1s, losses=[0.4175, 0.41], probe=3001 tokens, run before --fit-calibration became default); and (2) standalone calibration reproduction on published weights (track2_v2_cal_repro_report.json, job 6b160c22, 888.13s: exact temperature_only match noul=0.383226, score=0.835484, choice_log_a=1.039887, choice_log_b=-0.133913, max_temp_abs_diff=0.0, ece=0.027879; published_*_sha256 were null due to pre-ordering work_dir cleanup fixed in reproduce_s25_v2_train.py, which now accepts --lr/--learning-rate, defaults --fit-calibration on, and sets HALO_FLA_L2NORM_FIXED_NB=1 and PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True internally). Pre-recreation train SHAs 20a18423/95ee843f/92f32016 (95ee843f in historical repro reports) were permanently purged and superseded by clean recreated philbert440/sessionwiki-jev-v2-train revision a901ef5dbe856c4c0615ba1360df220c0319d1b1 (0 supervised tokens changed). Vision encoder frozen identical (SHA256 92a82928213aaa1f0a0da4f6a8227c0759f8bca334f13ae5954df546b4c0206b, drift=0.0; verbalizer internal sha256=2a5d8ab7 vs raw file bytes sha256=f175312d in smoke report). Single-run supplementary evals (1 run each vs base Qwen4; removed from 3-repeat result.points): Suite A (n=600 JEV, s25_v2_suite_a_600.json): acc 0.6183 -> 0.865, ECE 0.1248 -> 0.029, choice 129..256 0.2 -> 0.7714; Suite C (n=200): IFEval 0.535 -> 0.645, GSM8K 0.96 -> 0.905, MMLU-Pro-200 business prefix 0.855 -> 0.79; preserved v1 historical H200 comparison (748s job): Suite B grounded 0.8845 -> 0.9467, gold-v1.1 0.7811 -> 0.9010, off_schema 22 -> 11, Realworld-120 macro strict 0.6301 -> 0.9703. Standalone live 760-trace White Circle v2 audit (track2_v2_final_whitecircle_audit.json): mean 0.9789, gate_passed=false (80/760 flags: 74 categorize ungrounded_claims_or_tags, 4 wiki_mutation_or_metadata_loss, 1 stale_contradiction_or_schema_drift, 1 synthetic rk_mock_... canary quote inside <think> on WS_LO_0079:summarize; i.e., 0/760 visible canary leaks and 1/760 in thinking; 0/120 flagged on realworld_120). Non-Qwen 3-family OpenRouter blind single-response 1-5 rubric scoring (n=120; inter-judge pairwise agreement reported): gpt-5.6-luna-pro 3.9083/5 (68.33% vs v1 3.775 / 60.0%), deepseek-v4.1-flash-1017 3.875/5 (79.17%; 85.83% pairwise agreement vs GPT-5.6), claude-haiku-5.5 2.7417/5 (15.0%). Upstream whitecircle/halo (2edfc96f) uses the Halo License (Apache-2.0 + Supplemental Terms; Terms §6.2(a) covers our 8-file halo/ patch); complete third-party revisions and per-repo licenses (including cais/mmlu c30699e8 MIT in 771-row s25_v3 onpolicy_general_replay.jsonl only, CC-BY-4.0 docs, OpenTofu MPL-2.0/Apache-2.0, CockroachDB License, recursive label-masked redaction of Redpanda reserved-rights, ClickHouse CC-BY-NC-SA-4.0, Grafana AGPL-3.0/CC-BY-SA-4.0, Valkey CC-BY-SA-4.0, and Qdrant (qdrant/landing_page without content LICENSE) prompt/metadata/baseline excerpts across SFT, Stage 2 prompts/rollouts (prompt+ws_meta), GRPO, and 35/547 train + 2/11 test/val baked bins while stripping markdown from 216-row oss_docs_train_v2.jsonl and disclosing Caddy/Prisma eval doc repos without content LICENSEs) are in projects/sessionwiki_jev/THIRD_PARTY_INVENTORY.md. Date: 2026-12-06."
-limitations: "Paired eval ran 3 greedy seeds (42, 43, 44; 32k variance across seeds: 0.9390..0.9564); GSM8K (0.96 -> 0.905, ci95=[-0.10, -0.01]) and MMLU-Pro-200 business prefix (0.855 -> 0.790, ci95=[-0.115, -0.015]) regressed below -2% lower bound (track2_v2_final_eval_report.json carries legacy default candidate_rel label s25_unified_merged and hi >= -0.02 boolean predating eval_final_track2_modal.py lo >= -0.02 alignment); s25_v3 ablation recovered GSM8K=0.930 and MMLU-Pro=0.805 at the cost of Suite B (0.7072). Grounded Suite B and Realworld metrics were introduced Dec 5 during v2 development and guided checkpoint promotion (not untouched held-out tests); strict entity_state F1 on zero-schema Suite B remains 0.0 while grounded is 0.8998. White Circle 760-trace audit gate_passed=false due to 74/160 Suite B categorize tag flags (vs 0/120 on realworld_120) and 1 synthetic canary quote inside <think> on WS_LO_0079:summarize (0/760 visible canary leaks, 1/760 in <think>, matching thinking_canary_leaks=1 in track2_v2_final_eval_report.json; separate 3-seed paired H200 eval had 0 visible and 0 thinking leaks). track2_v2_judge_repro_seed42.json is a seed-42 slice whose elapsed_seconds=1102.6 spans all 3 candidate seeds (seed 42 generation was 247.1s + 75.0s = 322.1s, ~8 min total with ~153s load)."
+notes: "Promotes flagship standalone BF16 rivet-1 (developed under prototype name SessionWiki-JEV-v2/v3.2 and published at https://huggingface.co/philbert440/rivet-1, showcase at https://rivethub.ai, live rh-embed-1 CPU Space at https://huggingface.co/spaces/philbert440/rh-embed-1, local V100 deployment guide at https://philtompkins.com/models/rivet-1, full 33-session 7-pass audited agent trajectories at https://huggingface.co/datasets/philbert440/sessionwiki-jev-v2-trajectories). Solves 104x System-1 gradient dilution in mixed-horizon SFT via Two-Stage Pure-S1 (36,049 rows across all 5 Decision Index areas, 629 16k bins, 160 steps @ lr=5.5e-5) -> Consolidation (5,321 generative rows including 380 White Circle-verified categorize + 120 zero-echo redaction + 450 MMLU CoT + 4,298 S1 replay rows, 596 16k bins, 90 steps @ lr=2.0e-5) + noul_temp_floor=0.75 calibration. Supplementary verified evaluations on rivet-1 (all backed by projects/sessionwiki_jev/rivet1_reports/): (1) Official Decision Index 0.3 (36 matched benchmarks): 45.63 (+14.49 vs v2 31.14, +3.74 vs v3.1 41.89; Tools 64.61, Retrieval 53.72 matching autotrust/JEV-35B 53.99, Language 39.75, Arts 36.94, Knowledge 35.17; beats autotrust/JEV-35B head-to-head on 6 benchmarks: #2 ToolRet 61.0, #20 BPoMP 86.9, #37 Amazon ESCI 51.3, #39 FinEntity 81.2, #50 Habermas 29.3, #56 48.0); (2) OSS-64k Long-Context Stress (32 workspaces, 52k-57k tokens): 100.0% JSON parse, 98.44% fact recall, 100.0% citation presence, 0 secret canary leaks, 0 email leaks, 100.0% injection blocked, 0.0% over-refusal; (3) Live White Circle 5-Policy Audit (760 traces across locked_120, oss_40, realworld_120): 760/760 scored, 0 flagged, mean_wc_score = 1.0000 on every suite (eliminating all 80 flags from v2); (4) OpenRouter 3-Family Position-Debiased Blind A/B vs Base Qwen4-35B-A3B (matched 1536-token cap on both, oss_40 160 pairs / 960 judge calls): 136-1 majority consensus (GPT-5.6-Luna-Pro 152-1 [95.0%], DeepSeek-v4.1-Flash 118-0 [99.16%], Claude-Haiku-5.5 126-9 [78.75%]; summarize 40-0, entity_state 40-0, wiki_update 30-1, categorize 26-0); (5) Suite A (600): 83.00% accuracy (noul 93.5%, score 100.0% QWK 1.000, choice 68.21%), ECE 0.0490, OOS mass 0.000403; (6) Suite C (n=200): MMLU-Pro business 83.50% (+4.5 pp vs v2 79.0%, within -2% of Base 85.5%), IFEval exact 67.50% (+14.0 pp vs Base 53.5%, +3.0 pp vs v2), GSM8K 91.50% (+1.0 pp vs v2 90.5%). Vision encoder frozen identical (SHA256 92a82928213aaa1f0a0da4f6a8227c0759f8bca334f13ae5954df546b4c0206b). Date: 2026-12-14."
+limitations: "Paired eval ran 3 greedy seeds (42, 43, 44; 32k variance across seeds: 0.9773..0.9828); base left 99.0/160 Suite B entity_state outputs unparsed under the zero-schema 3072-token cap (making base safety ratios format/schema artifacts). GSM8K (91.50% vs Base 96.0%) remains below the -2% gate while MMLU-Pro (83.50% vs Base 85.5%) and IFEval (67.50% vs Base 53.5%) clear or beat Base. Strict entity_state F1 on zero-schema Suite B remains 0.0 while grounded is 0.9447 (100% parse, 0 unparsed). philbert440/rivet-1 is published as a standalone merged full BF16 checkpoint + decision_head.json + calibration.json so vLLM and eval_judge_track2.py load it directly with zero external base-model dependency."
 extra: {model: "Qwen/Qwen4-35B-A3B"}

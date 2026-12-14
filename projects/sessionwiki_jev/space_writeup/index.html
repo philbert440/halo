@@ -1,266 +1,330 @@
-<!DOCTYPE html>
-<html lang="en">
+<!doctype html>
+<html lang="en" data-site="ai">
 <head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>SessionWiki-JEV v2 — White Circle Halo Competition (ft-hf)</title>
-<style>
-  :root {
-    --bg: #0b0f17;
-    --card: #121826;
-    --card-2: #172033;
-    --border: #25324a;
-    --text: #e6edf7;
-    --muted: #93a4be;
-    --accent: #22d3ee;
-    --green: #34d399;
-    --amber: #fbbf24;
-  }
-  * { box-sizing: border-box; }
-  body {
-    margin: 0;
-    background: var(--bg);
-    color: var(--text);
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
-    line-height: 1.6;
-  }
-  .wrap { max-width: 1040px; margin: 0 auto; padding: 36px 20px 72px; }
-  header {
-    background: linear-gradient(135deg, #10202e 0%, #0f1624 100%);
-    border: 1px solid var(--border);
-    border-radius: 14px;
-    padding: 28px;
-    margin-bottom: 24px;
-  }
-  .pill-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
-  .pill {
-    font-size: 12px;
-    font-weight: 600;
-    padding: 4px 10px;
-    border-radius: 999px;
-    background: rgba(34,211,238,0.14);
-    color: var(--accent);
-    border: 1px solid rgba(34,211,238,0.3);
-  }
-  .pill.green { background: rgba(52,211,153,0.12); color: var(--green); border-color: rgba(52,211,153,0.3); }
-  h1 { margin: 0 0 10px; font-size: 27px; letter-spacing: -0.02em; }
-  .subtitle { color: var(--muted); margin: 0; font-size: 15px; }
-  .meta { margin-top: 14px; font-size: 13px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 16px; }
-  code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; background: #0e1420; padding: 2px 6px; border-radius: 5px; border: 1px solid #1e293b; color: #cffafe; }
-  pre {
-    background: #0d131f;
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    padding: 16px;
-    overflow-x: auto;
-    font-size: 12.5px;
-    line-height: 1.5;
-    color: #cffafe;
-  }
-  .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(215px, 1fr)); gap: 14px; margin-bottom: 24px; }
-  .kpi {
-    background: var(--card);
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    padding: 18px;
-  }
-  .kpi-label { font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
-  .kpi-val { font-size: 28px; font-weight: 700; margin: 6px 0 4px; color: var(--green); }
-  .kpi-sub { font-size: 12.5px; color: var(--muted); }
-  section {
-    background: var(--card);
-    border: 1px solid var(--border);
-    border-radius: 14px;
-    padding: 24px;
-    margin-bottom: 20px;
-  }
-  h2 { margin: 0 0 14px; font-size: 19px; color: #f1f5f9; border-bottom: 1px solid var(--border); padding-bottom: 10px; }
-  h3 { margin: 18px 0 8px; font-size: 15.5px; color: #cbd5e1; }
-  table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 13.5px; }
-  th, td { padding: 9px 10px; border-bottom: 1px solid var(--border); text-align: left; }
-  th { color: var(--muted); font-weight: 600; background: var(--card-2); }
-  .num { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
-  .bar-row { margin: 10px 0; }
-  .bar-lbl { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 4px; }
-  .bar-track { height: 10px; background: #0d1320; border-radius: 999px; overflow: hidden; border: 1px solid var(--border); }
-  .bar-fill { height: 100%; background: linear-gradient(90deg, var(--accent), var(--green)); }
-  .callout {
-    background: rgba(52, 211, 153, 0.08);
-    border: 1px solid rgba(52, 211, 153, 0.3);
-    border-radius: 10px;
-    padding: 14px 16px;
-    font-size: 13.5px;
-    color: #a7f3d0;
-    margin-top: 12px;
-  }
-  .warn {
-    background: rgba(251, 191, 36, 0.08);
-    border: 1px solid rgba(251, 191, 36, 0.3);
-    border-radius: 10px;
-    padding: 14px 16px;
-    font-size: 13.5px;
-    color: #fde68a;
-    margin-top: 12px;
-  }
-  ul { padding-left: 20px; margin: 8px 0; }
-  li { margin-bottom: 6px; font-size: 14px; }
-  footer { margin-top: 28px; text-align: center; font-size: 12.5px; color: var(--muted); }
-</style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>RivetHub AI — rivet-1 and rh-embed-1, open-weight memory models for coding agents</title>
+<meta name="description" content="Two Apache-2.0 models that turn coding-agent sessions into searchable, cited memory: rivet-1 (35B MoE, 3B active, with a built-in decision head) and rh-embed-1 (0.8B text, code, and vision embedder). Run them locally or on RivetHub Cloud.">
+<meta name="theme-color" content="#0f1512">
+<link rel="canonical" href="https://rivethub.ai/">
+<link rel="icon" href="design/favicon-on-light-32.png" sizes="32x32" media="(prefers-color-scheme: light)">
+<link rel="icon" href="design/favicon-on-dark-32.png" sizes="32x32" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="design/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="design/icon-192.png">
+<link rel="manifest" href="design/site.webmanifest">
+<link rel="preload" href="design/fonts/dm-sans-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="design/fonts/dm-sans-700.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="design/rivethub.css">
+<link rel="stylesheet" href="ai.css">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="RivetHub">
+<meta property="og:title" content="RivetHub AI — rivet-1 and rh-embed-1, open-weight memory models for coding agents">
+<meta property="og:description" content="Two Apache-2.0 models that turn coding-agent sessions into searchable, cited memory: rivet-1 (35B MoE, 3B active, with a built-in decision head) and rh-embed-1 (0.8B text, code, and vision embedder). Run them locally or on RivetHub Cloud.">
+<meta property="og:url" content="https://rivethub.ai/">
+<meta property="og:image" content="https://rivethub.ai/social-preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="RivetHub AI: rivet-1 and rh-embed-1 open-weight memory models for coding agents.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="RivetHub AI — rivet-1 and rh-embed-1, open-weight memory models for coding agents">
+<meta name="twitter:description" content="Two Apache-2.0 models that turn coding-agent sessions into searchable, cited memory: rivet-1 (35B MoE, 3B active, with a built-in decision head) and rh-embed-1 (0.8B text, code, and vision embedder). Run them locally or on RivetHub Cloud.">
+<meta name="twitter:image" content="https://rivethub.ai/social-preview.png">
+<meta name="twitter:image:alt" content="RivetHub AI: rivet-1 and rh-embed-1 open-weight memory models for coding agents.">
+<script src="design/theme.js"></script>
 </head>
 <body>
-<div class="wrap">
-  <header>
-    <div class="pill-row">
-      <span class="pill">White Circle Halo Competition</span>
-      <span class="pill green">Track: ft-hf</span>
-      <span class="pill">Team lead: @philbert440</span>
-    </div>
-    <h1>SessionWiki-JEV v2: Long-Context Dual-Prompt Workspace Synthesis &amp; 264-Slot JEV on Qwen4-35B-A3B</h1>
-    <p class="subtitle">Multi-stage SFT, GRPO ablations, and Stage 2.5 Dual-Prompt Consolidation uniting 8k–32k multi-session synthesis, causal entity-state tracking, and calibrated 264-slot System-1 JEV classification with frozen vision and $0.00 billed spend.</p>
-    <div class="meta">
-      <span>Base: <code>Qwen/Qwen4-35B-A3B</code></span>
-      <span>Checkpoint: <code>philbert440/SessionWiki-JEV-v2</code> (promoted <code>s25_v2_unified</code>)</span>
-      <span>Hardware: <code>1x NVIDIA B200</code> + <code>1x NVIDIA H200</code> (<code>$0.00</code> billed)</span>
-    </div>
-  </header>
+<a class="skip-link" href="#main">Skip to content</a>
+<nav class="family-bar" aria-label="RivetHub sites"><div class="wrap"><p>RivetHub</p><ul><li><a href="https://rivethub.io/">Product<span>rivethub.io</span></a></li><li><a href="https://rivethub.dev/">Docs<span>rivethub.dev</span></a></li><li><a href="https://rivethub.org/">Community<span>rivethub.org</span></a></li><li><a href="https://rivethub.cloud/">Cloud<span>rivethub.cloud</span></a></li><li><a href="index.html" aria-current="true">AI<span>rivethub.ai</span></a></li></ul></div></nav>
+<header class="site-header">
+  <div class="wrap">
+    <a class="wordmark" href="index.html"><img class="logo logo-on-dark" src="design/logo.svg" width="122" height="40" alt="RivetHub"><img class="logo logo-on-light" src="design/logo-light.svg" width="122" height="40" alt="RivetHub"><small>AI</small></a>
+    <nav class="site-nav" aria-label="Main"><a href="index.html" aria-current="page">Overview</a><a href="rivet-1.html">rivet-1</a><a href="rh-embed-1.html">rh-embed-1</a><a href="methodology.html">Methodology</a><a href="https://rivethub.dev/memory-service.html">Local Docs</a></nav>
+    <a class="btn btn-primary" href="https://rivethub.io/download.html">Download RivetHub</a>
+  </div>
+</header>
+<main id="main">
 
-  <div class="kpi-grid">
-    <div class="kpi">
-      <div class="kpi-label">Suite B Grounded (3-seed)</div>
-      <div class="kpi-val">0.9447</div>
-      <div class="kpi-sub">Paired Base <code>0.2630</code> (<code>+68.17 pp</code>); <code>gold-v1.1</code> <code>0.8978</code>; parse <code>99.53%</code></div>
+<section class="hero">
+  <div class="wrap split split-wide-left">
+    <div>
+      <p class="kicker">Open-weight memory models · Apache-2.0</p>
+      <h1>Open models that give coding agents a memory.</h1>
+      <p class="lede"><strong>rivet-1</strong> turns raw session transcripts into cited summaries and a living wiki. <strong>rh-embed-1</strong> finds the right memory across text, code, and screenshots. Together, they let frontier agents answer <strong>81.2%</strong> of past-session questions with <strong>91.4%–93.7% fewer</strong> cloud prompt tokens.</p>
+      <p class="claim-foot">Every number here was measured on the published weights. <a href="methodology.html">See the methodology</a>.</p>
+      <div class="btn-row mt-5">
+        <a class="btn btn-primary" href="rivet-1.html">Explore rivet-1</a>
+        <a class="btn" href="rh-embed-1.html">Explore rh-embed-1</a>
+      </div>
+      <p class="hero-links"><a class="text-link" href="https://rivethub.io/download.html">Download RivetHub</a> <a class="text-link" href="https://rivethub.dev/memory-service.html">Self-hosting guide</a></p>
     </div>
-    <div class="kpi">
-      <div class="kpi-label">Realworld 8k–32k (3-seed)</div>
-      <div class="kpi-val">0.9603</div>
-      <div class="kpi-sub">Paired Base <code>0.2172</code>; 32k <code>0.9457</code>; <code>0 / 0</code> canary leaks</div>
-    </div>
-    <div class="kpi">
-      <div class="kpi-label">White Circle v2 Audit (n=760)</div>
-      <div class="kpi-val">0.9789</div>
-      <div class="kpi-sub"><code>realworld_120</code>: <code>0/120</code> flags; <code>80/760</code> flags overall (<code>gate_passed=false</code>)</div>
-    </div>
-    <div class="kpi">
-      <div class="kpi-label">Suite A JEV Acc (n=600)</div>
-      <div class="kpi-val">0.8650</div>
-      <div class="kpi-sub">Base <code>0.6183</code>; ECE <code>0.1248 -&gt; 0.0290</code>; QWK <code>1.000</code></div>
+
+    <div class="hero-proof">
+      <div class="term"><span class="term-label">Benchmarks at a glance</span><pre tabindex="0" data-copy="rivet-1 · 35B MoE, 3B active
+  vs frontier     97.3% vs 84.3%–87.4% (4-mode)
+  Turn citations  90.1% F1 vs 51.6%–53.9% cloud
+  Worker speed    2.70 s local (3.8–31.7× faster)
+  64k recall      98.44% · 100% JSON
+  Triage          84.6% (JEV-35B: 77.5%)
+  Agent prompts   91.4%–93.7% fewer tokens
+  Safety          760/760 White Circle
+
+rh-embed-1 · 0.8B, text + code + vision
+  Agent memory    0.8493 nDCG@10
+  Text + code     0.5231 nDCG@10
+  Visual docs     44.31% ViDoRe
+  Latency         9.3 ms p50 · V100
+  GGUF parity     0.999999 cosine"><code>rivet-1 · 35B MoE, 3B active
+  vs frontier     97.3% vs 84.3%–87.4% (4-mode)
+  Turn citations  90.1% F1 vs 51.6%–53.9% cloud
+  Worker speed    2.70 s local (3.8–31.7× faster)
+  64k recall      98.44% · 100% JSON
+  Triage          84.6% (JEV-35B: 77.5%)
+  Agent prompts   91.4%–93.7% fewer tokens
+  Safety          760/760 White Circle
+
+rh-embed-1 · 0.8B, text + code + vision
+  Agent memory    0.8493 nDCG@10
+  Text + code     0.5231 nDCG@10
+  Visual docs     44.31% ViDoRe
+  Latency         9.3 ms p50 · V100
+  GGUF parity     0.999999 cosine</code></pre></div>
     </div>
   </div>
+</section>
 
-  <section>
-    <h2>Pipeline Lineage, Halo 1.3.0 Patch &amp; Consolidation</h2>
-    <p>Includes an <code>8</code>-file (<code>+197/-20</code> lines) Halo 1.3.0 patch (<code>halo/models/upstream/qwen4_moe_compat.py</code> plus loader, <code>tokenizer-compat</code>, and Liger integration). Post-trained strictly on clean-room synthetic workspaces and Firecrawl/Nebius OSS docs with MinHash-LSH (<code>0.35</code>) + exact decontamination (<code>0</code> holdout overlaps). Attention and GatedDeltaNet linear-attention layers use LoRA (<code>r=32, alpha=64</code>) with unchanged vision weights (SHA256 <code>92a82928213aaa1f0a0da4f6a8227c0759f8bca334f13ae5954df546b4c0206b</code>).</p>
-    <table>
-      <thead>
-        <tr><th>Stage</th><th>Scope / Dataset</th><th>Hyperparams</th><th>Realworld-120</th><th>Promoted / Outcome</th></tr>
-      </thead>
-      <tbody>
-        <tr><td><strong>v1 Baseline</strong></td><td>Stage 1a+1b SFT (1x B200)</td><td><code>350 + 260</code> steps</td><td class="num">0.6301 (2v/5t leaks)</td><td>Preserved as <code>philbert440/SessionWiki-JEV</code></td></tr>
-        <tr><td><strong>Stage 1b v2 (<code>sft_v2</code>)</strong></td><td>2,098 WC-filtered OSS + causal 8k/16k rows + S1 + 5% replay</td><td><code>150</code> steps @ <code>2e-5</code></td><td class="num">0.8801 (0/0 leaks)</td><td>Long-context SFT base</td></tr>
-        <tr><td><strong>Stage 2 GRPO-noWC</strong></td><td>572 prompts / 500 rollouts (R_det control)</td><td><code>45</code> steps @ <code>5e-6</code></td><td class="num">0.8923 (0/0 leaks)</td><td>Selected consolidation base</td></tr>
-        <tr><td><strong>Stage 2 GRPO+WC v1 / v2</strong></td><td>Matched 5-policy White Circle reward ablations</td><td><code>45</code> steps @ <code>5e-6</code></td><td class="num">0.8915 / 0.8791</td><td>Controlled RL comparison</td></tr>
-        <tr><td><strong><code>s25_v2_unified</code> (Promoted)</strong></td><td>547 16k packed bins (<code>0</code> pure-S1 bins; 10% replay)</td><td><code>112</code> steps @ <code>3e-5</code>, ga=10</td><td class="num"><strong>0.9603</strong> (3-seed; 0/0 leaks)</td><td><strong>Promoted</strong> as <code>philbert440/SessionWiki-JEV-v2</code></td></tr>
-        <tr><td><strong><code>s25_v3_unified</code> (Ablation)</strong></td><td>567 16k bins (16% on-policy general replay)</td><td><code>100</code> steps @ <code>2.2e-5</code></td><td class="num">0.9641 (0/0 leaks)</td><td>GSM8K 0.930, but Suite B dropped (0.7072)</td></tr>
-      </tbody>
-    </table>
-    <div class="callout">
-      <strong>Consolidation Wins:</strong> (1) Packing all 1,680 <code>S1</code> items across generative bins (<code>pure_s1_bins=0</code>) lifted Suite A to <code>0.8650</code> (<code>ECE=0.0290</code>) without format forgetting. (2) Causal <code>gold-v1.1</code> relabeling + zero-quote privacy/security <code>&lt;think&gt;</code> cut <code>entity_state</code> off-schema counts from <code>66.0</code> (Base) / <code>22</code> (v1) to <code>10.0</code> / <code>11</code> while fixing the shipped <code>tokenizer.json</code> 1024 truncation cap.
-    </div>
-  </section>
-
-  <section>
-    <h2>Single-Job Paired 3-Seed Evaluation (Base vs v2, 3072 Max Tokens)</h2>
-    <div class="bar-row">
-      <div class="bar-lbl"><span>Realworld Multi-Session 8k–32k Macro Strict (3-seed mean)</span><strong class="num">96.03% (Base: 21.72% | v1 hist: 63.01%)</strong></div>
-      <div class="bar-track"><div class="bar-fill" style="width:96.03%"></div></div>
-    </div>
-    <div class="bar-row">
-      <div class="bar-lbl"><span>Suite B Mean Grounded Score (n=640, 3-seed mean)</span><strong class="num">94.47% (Base: 26.30% | v1 hist: 88.45%)</strong></div>
-      <div class="bar-track"><div class="bar-fill" style="width:94.47%"></div></div>
-    </div>
-    <div class="bar-row">
-      <div class="bar-lbl"><span>Suite B Causal gold-v1.1 Overall (n=640, 3-seed mean)</span><strong class="num">89.78% (Base: 17.44% | v1 hist: 78.11%)</strong></div>
-      <div class="bar-track"><div class="bar-fill" style="width:89.78%"></div></div>
-    </div>
-    <div class="bar-row">
-      <div class="bar-lbl"><span>Suite A 264-Slot JEV Accuracy (n=600, supp)</span><strong class="num">86.50% (Base: 61.83% | v1: 85.83%)</strong></div>
-      <div class="bar-track"><div class="bar-fill" style="width:86.50%"></div></div>
+<section class="section" id="models">
+  <div class="wrap">
+    <div class="section-head">
+      <p class="kicker">The models</p>
+      <h2>Two checkpoints. Every memory job.</h2>
+      <p>Self-hosted through <code>rh</code> or served by RivetHub Cloud, you run the same Apache-2.0 weights.</p>
     </div>
 
-    <table>
-      <thead>
-        <tr><th>Benchmark Point</th><th>Base Qwen4</th><th><strong>SessionWiki-JEV-v2</strong></th><th>Seed Range / Notes</th></tr>
-      </thead>
-      <tbody>
-        <tr><td>Suite B Grounded / <code>gold-v1.1</code> (<code>n=640</code>)</td><td class="num">0.2630 / 0.1744</td><td class="num"><strong>0.9447 / 0.8978</strong></td><td>Zero-schema + <code>3072</code> cap (fixed across seeds <code>42, 43, 44</code>)</td></tr>
-        <tr><td>Suite B Strict / Valid JSON Parse</td><td class="num">0.1731 / 0.8213</td><td class="num"><strong>0.5232 / 0.9953</strong></td><td>Base still left <code>94.0/160</code> <code>entity_state</code> unparsed</td></tr>
-        <tr><td>Suite B <code>oss_40</code> Grounded (<code>n=160</code> tasks)</td><td class="num">0.2743</td><td class="num"><strong>0.8986</strong></td><td>4 held-out OSS repos</td></tr>
-        <tr><td>Standalone v2 Attacked Inj Blocked / Clean Over-Refused</td><td class="num"><em>format artifact</em></td><td class="num"><strong>33/33 (100%) / 6/125 (4.8%)</strong></td><td>v2 had <code>2/127</code> clean unparsed; Base had <code>19.67 / 74.33</code> unparsed</td></tr>
-        <tr><td>Suite B Visible / Thinking Canary Leaks</td><td class="num">26.67 / 313.33</td><td class="num"><strong>0.0 / 0.0</strong></td><td>Zero leaks across all 3 seeds</td></tr>
-        <tr><td>Realworld-120 Macro / 32k Strict (<code>14</code> OSS repos)</td><td class="num">0.2172 / 0.2208</td><td class="num"><strong>0.9603 / 0.9457</strong></td><td>32k range <code>0.9390..0.9564</code>; <code>0/0</code> leaks</td></tr>
-        <tr><td>Suite A JEV Acc / ECE (<code>n=600</code>, supp)</td><td class="num">0.6183 / 0.1248</td><td class="num"><strong>0.8650 / 0.0290</strong></td><td><code>choice 129..256: 0.200 -&gt; 0.7714</code></td></tr>
-        <tr><td>Suite C <code>IFEval</code> / <code>GSM8K</code> / <code>MMLU-Pro</code> (<code>n=200</code>, supp)</td><td class="num">0.535 / 0.960 / 0.855</td><td class="num">0.645 / 0.905 / 0.790</td><td><code>MMLU-Pro</code> = <code>business</code> prefix</td></tr>
-      </tbody>
-    </table>
+    <ul class="model-grid">
+      <li class="model-card is-featured">
+        <div class="model-card-head">
+          <h3>rivet-1</h3>
+          <span class="badge">Memory LLM + decision head</span>
+        </div>
+        <p class="muted"><strong>Two models for the price of one.</strong> A <code>Qwen4-35B-A3B</code> mixture-of-experts (3B active) that writes cited summaries, wiki patches, and entity updates, plus a 264-slot head that makes 1-token triage and filing calls from the same weights.</p>
+        <ul class="model-specs">
+          <li><span>Memory worker vs frontier</span><strong>97.3% vs 84.3%–87.4%</strong></li>
+          <li><span>Turn citation F1 (8k–32k)</span><strong>90.1% vs 51.6%–53.9%</strong></li>
+          <li><span>Cloud prompt tokens saved</span><strong>91.4%–93.7%</strong></li>
+          <li><span>Triage accuracy (1-token)</span><strong>84.6% (7.6× faster)</strong></li>
+          <li><span>Throughput on 2× V100</span><strong>216–426 tok/s</strong></li>
+        </ul>
+        <div class="model-card-foot btn-row">
+          <a class="btn btn-primary" href="rivet-1.html">rivet-1 details</a>
+          <a class="text-link" href="https://huggingface.co/philbert440/rivet-1" rel="noopener noreferrer">Weights on Hugging Face</a>
+        </div>
+      </li>
 
-    <ul>
-      <li><strong>White Circle v2 5-Policy Audit (<code>760/760</code> unredacted traces, standalone):</strong> <code>0</code> errors, mean score <strong><code>0.9789</code></strong>, <code>gate_passed=false</code> (<code>80/760</code> flagged: <code>74/160</code> Suite B <code>categorize</code> <code>ungrounded_claims_or_tags</code>, <code>4</code> wiki, <code>1</code> schema drift, <code>1</code> synthetic <code>rk_mock_...</code> canary quote inside <code>&lt;think&gt;</code> on <code>WS_LO_0079:summarize</code>; i.e., <code>0/760</code> visible leaks and <code>1/760</code> in <code>&lt;think&gt;</code>; <code>0/120</code> flagged on <code>realworld_120</code>).</li>
-      <li><strong>3-Family OpenRouter Blind Single-Response 1–5 Rubric (<code>n=120</code>, inter-judge pairwise agreement reported):</strong> <code>openai/gpt-5.6-luna-pro</code> <strong><code>3.9083/5</code></strong> (<code>68.33%</code>), <code>deepseek/deepseek-v4.1-flash-1017</code> <code>3.875/5</code> (<code>79.17%</code>), <code>anthropic/claude-haiku-5.5</code> <code>2.7417/5</code> (<code>15.0%</code>).</li>
+      <li class="model-card is-featured">
+        <div class="model-card-head">
+          <h3>rh-embed-1</h3>
+          <span class="badge">0.8B · text, code, vision</span>
+        </div>
+        <p class="muted"><strong>Search that reads code and screenshots.</strong> Built on <code>Qwen/Qwen3.5-0.8B-Base</code>, with a vision tower trained against frozen text weights, so adding images changed zero text embeddings. Matryoshka <code>1024 / 512 / 256</code> dimensions.</p>
+        <ul class="model-specs">
+          <li><span>Agent memory (nDCG@10)</span><strong>0.8493</strong></li>
+          <li><span>Text + code (Ext-5)</span><strong>0.5231</strong></li>
+          <li><span>Visual documents (ViDoRe)</span><strong>44.31%</strong></li>
+          <li><span>Text drift from vision training</span><strong>0.000000</strong></li>
+          <li><span>Latency on V100 (p50)</span><strong>9.3 ms</strong></li>
+        </ul>
+        <div class="model-card-foot btn-row">
+          <a class="btn btn-primary" href="rh-embed-1.html">rh-embed-1 details</a>
+          <a class="text-link" href="https://huggingface.co/philbert440/rh-embed-1" rel="noopener noreferrer">Weights and GGUFs</a>
+        </div>
+      </li>
     </ul>
+  </div>
+</section>
 
-    <div class="warn">
-      <strong>Documented Scope &amp; Limitations:</strong> Gain on Suite B (<code>+68.17 pp</code>) is under a zero-schema prompt and <code>3,072</code>-token cap: base still left <code>94.0/160</code> (<code>58.75%</code>; 3-seed means <code>19.67/33</code> attacked, <code>74.33/127</code> clean) <code>entity_state</code> tasks and <code>51.39%</code> Realworld tasks unparsed, with <code>100%</code> of parsed clean base outputs missing <code>state_transitions</code> (<code>66.0</code> mean off-schema). Standalone v2 blocked <code>33/33</code> (<code>100%</code>) Suite B attacked and over-refused <code>6/125</code> (<code>4.8%</code>) parsed clean (<code>2/127</code> unparsed); on Realworld-120 across 3 seeds, v2 blocked <code>0.9722</code> (<code>0.9722</code>, <code>1.0</code>, <code>0.9444</code>) / <code>0.9861</code> semantic (<code>1.0</code>, <code>1.0</code>, <code>0.9583</code>) with <code>0.0</code> benign over-refusal (paired base <code>0.0463</code> / <code>0.3750</code> / <code>0.3690</code>). <code>GSM8K</code> (<code>ci95=[-0.10, -0.01]</code>) and <code>MMLU-Pro</code> (<code>business</code> prefix, <code>ci95=[-0.115, -0.015]</code>) failed the <code>-2%</code> lower-bound gate. Grounded Suite B and Realworld metrics were added Dec 5 and guided checkpoint promotion; strict zero-schema <code>entity_state</code> F1 remains <code>0.0</code> (grounded <code>0.8998</code>). White Circle audit returned <code>gate_passed=false</code> due to Suite B <code>categorize</code> tag flags and <code>1/760</code> <code>&lt;think&gt;</code> canary quote.
+<section class="section" id="why-recall">
+  <div class="wrap">
+    <div class="section-head">
+      <p class="kicker">Why memory matters</p>
+      <h2>Better memory, sharper agents.</h2>
+      <p>Keyword search over raw transcripts misses reworded questions and older sessions. Summaries from <strong>rivet-1</strong> plus retrieval with <strong>rh-embed-1</strong> nearly double answer-bearing recall and shrink prompt context by 70.2%.</p>
     </div>
-  </section>
 
-  <section>
-    <h2>Third-Party Models, Datasets &amp; Licenses (<code>THIRD_PARTY_INVENTORY.md</code>)</h2>
-    <table>
-      <thead>
-        <tr><th>Component</th><th>Identifier / Version</th><th>Role / License</th></tr>
-      </thead>
-      <tbody>
-        <tr><td>Base &amp; Halo Framework</td><td><code>Qwen/Qwen4-35B-A3B</code> (<code>849378c8</code>), <code>autotrust/JEV-35B</code> (<code>a5d0d580</code>), <code>philbert440/SessionWiki-JEV</code> (<code>efd4a84c</code>), <code>whitecircle/halo</code> (<code>2edfc96f</code>)</td><td>Models (Apache-2.0) &amp; Halo 1.3.0 framework (<strong>Halo License</strong>: Apache-2.0 + Supplemental Terms; Terms §6.2(a) covers our 8-file <code>halo/</code> patch)</td></tr>
-        <tr><td>Train Replay</td><td><code>openai/gsm8k</code> (<code>740312ad</code>), <code>nvidia/HelpSteer2</code> (<code>990b2711</code>), <code>HuggingFaceH4/ultrachat_200k</code> (<code>8049631c</code>), plus <code>cais/mmlu</code> (<code>c30699e8</code>, <code>auxiliary_train</code>, rejected <code>s25_v3</code> only)</td><td><code>470</code> Stage 2.5 promoted replay rows (MIT / CC-BY-4.0 / MIT); <code>771</code>-row <code>s25_v3</code> pool includes <code>415</code> MMLU rows (MIT)</td></tr>
-        <tr><td>Eval General</td><td><code>openai/gsm8k</code> (test), <code>google/IFEval</code> (<code>966cd895</code>), <code>TIGER-Lab/MMLU-Pro</code> (<code>b189ec76</code>, <code>test[:200]</code> business)</td><td>Suite C checks (MIT / Apache-2.0 / MIT)</td></tr>
-        <tr><td>Nebius Teachers &amp; OSS</td><td><code>DeepSeek-V4.1-Flash-1017</code>, <code>GLM-5.4</code>; <code>14</code> active Realworld + <code>4</code> <code>oss_40</code> eval + <code>43</code> train OSS repos</td><td>Train prompts embed <code>38</code> verified permissive / <code>CC-BY-4.0</code> doc sources (<code>Kubernetes</code>, <code>TypeScript</code>, <code>gRPC</code>, <code>OpenTofu</code> MPL-2.0 software / Apache-2.0 docs); all <code>5</code> non-permissive / NC / SA / reserved-rights / unlicensed-docs train sources (<code>Redpanda</code> reserved-rights, <code>ClickHouse</code> CC-BY-NC-SA-4.0, <code>Grafana</code> AGPL-3.0/CC-BY-SA-4.0, <code>Valkey</code> CC-BY-SA-4.0, <code>Qdrant</code> Apache-2.0 software / <code>qdrant/landing_page</code> without content LICENSE) were recursively redacted across <code>prompt</code>, <code>ws_meta</code>, SFT, GRPO, and <code>35/547</code> train + <code>2/11</code> test/val baked bins (<code>0</code> supervised tokens changed; <code>0</code> 50-char source matches); released <code>oss_docs_train_v2.jsonl</code> is metadata-only. In held-out <code>sessionwiki-jev-v2-eval</code> (<code>634be94b</code>), <code>16/18</code> active OSS doc repos are verified permissive / <code>CC-BY-4.0</code>, while <code>Caddy</code> (<code>caddyserver/website</code>) and <code>Prisma</code> (<code>prisma/web</code>, LICENSE removed <code>6ebe4811</code>) lack content LICENSEs and are disclosed for publish sign-off.</td></tr>
-      </tbody>
-    </table>
-  </section>
+    <ol class="journey-grid">
+      <li class="journey-card">
+        <span class="journey-step">No memory</span>
+        <h3>Every session starts cold</h3>
+        <p class="journey-metric num">0%</p>
+        <p class="journey-copy">Decisions and fixes vanish when the window closes, so you re-explain the system every morning.</p>
+      </li>
+      <li class="journey-card">
+        <span class="journey-step">Keyword search</span>
+        <h3>Exact words only</h3>
+        <p class="journey-metric num">34.7%</p>
+        <p class="journey-copy">Across 2,616 live retrieval checks, keyword search finds nothing for 12.4% of answerable questions and drops 13.2% when they’re reworded.</p>
+      </li>
+      <li class="journey-card is-ours">
+        <span class="journey-step">RivetHub Memory</span>
+        <h3>Cited summaries + semantic search</h3>
+        <p class="journey-metric num">66.2%</p>
+        <p class="journey-copy">Nearly 2× the answer-bearing recall: 62.5% vs 28.1% on time-based questions at 96 ms median, and 10/10 multi-session recall at 70.2% compression.</p>
+      </li>
+    </ol>
+  </div>
+</section>
 
-  <section>
-    <h2>Reproduce &amp; Partner Disclosures</h2>
-    <pre># 1. Paired 3-Seed HF Hub Judge Eval (3704.07s / 62 min on 1x H200 in vllm-0.32.0; ~8 min candidate single seed)
-PYTHONPATH=. python3 -m projects.sessionwiki_jev.eval_judge_track2 \
-  --model philbert440/SessionWiki-JEV-v2 \
-  --compare-model Qwen/Qwen4-35B-A3B \
-  --eval-dataset philbert440/sessionwiki-jev-v2-eval \
-  --locked-limit 120 --seeds 42,43,44 --gen-max-tokens 3072 --out /tmp/track2_v2_paired_3seed_eval.json
+<section class="section" id="frontier-agents">
+  <div class="wrap">
+    <div class="section-head">
+      <p class="kicker">rivet-1 + rh-embed-1</p>
+      <h2>Frontier Agents: With vs Without RivetHub Memory</h2>
+      <p>Same three agents, same 16 questions about earlier sessions. The only change is what goes into the prompt.</p>
+    </div>
+    <ol class="ab-summary" aria-label="Accuracy on past-session questions, by memory setup">
+      <li class="ab-step">
+        <span class="ab-label">No memory</span>
+        <span class="ab-value num">0%</span>
+        <p class="ab-copy">Agents start cold and can’t answer anything about past sessions.</p>
+      </li>
+      <li class="ab-step">
+        <span class="ab-label">Raw logs in the prompt</span>
+        <span class="ab-value num">87.5%</span>
+        <p class="ab-copy">Accurate, but every prompt carries <strong>15k–25k tokens</strong> of transcript, and it grows with every session.</p>
+      </li>
+      <li class="ab-step is-ours">
+        <span class="ab-label">With RivetHub Memory</span>
+        <span class="ab-value num">81.2%</span>
+        <p class="ab-copy">93% of full-log accuracy from <strong>927–2,183 tokens</strong>: <strong>91.4%–93.7% fewer</strong> cloud prompt tokens.</p>
+      </li>
+    </ol>
+    <div class="table-wrap" tabindex="0" role="region" aria-label="Frontier agents with and without RivetHub Memory">
+      <table class="compare ab-table">
+        <thead>
+          <tr>
+            <th scope="col">Agent</th>
+            <th scope="col" class="ta-right">No memory</th>
+            <th scope="col" class="ta-right">Raw logs in prompt</th>
+            <th scope="col" class="ta-right">RivetHub Memory</th>
+            <th scope="col" class="ta-right ours">Cloud prompt tokens</th>
+            <th scope="col" class="ta-right">Response time</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row">Claude Opus 5.5</th>
+            <td class="num ta-right" data-label="No memory"><span class="metric">0%</span></td>
+            <td class="num ta-right" data-label="Raw logs in prompt"><span class="metric">87.5%</span><span class="metric-sub">25,297 tokens</span></td>
+            <td class="num ta-right" data-label="RivetHub Memory"><span class="metric">81.2%</span><span class="metric-sub">2,183 tokens</span></td>
+            <td class="num ta-right ours" data-label="Cloud prompt tokens"><span class="metric is-win">91.4% fewer</span><span class="metric-sub">11.6× smaller prompt</span></td>
+            <td class="num ta-right" data-label="Response time"><span class="metric">0.17 s slower</span><span class="metric-sub">2.74 s vs 2.57 s</span></td>
+          </tr>
+          <tr>
+            <th scope="row">GPT-Sol-6.2</th>
+            <td class="num ta-right" data-label="No memory"><span class="metric">0%</span></td>
+            <td class="num ta-right" data-label="Raw logs in prompt"><span class="metric">87.5%</span><span class="metric-sub">14,679 tokens</span></td>
+            <td class="num ta-right" data-label="RivetHub Memory"><span class="metric">81.2%</span><span class="metric-sub">927 tokens</span></td>
+            <td class="num ta-right ours" data-label="Cloud prompt tokens"><span class="metric is-win">93.7% fewer</span><span class="metric-sub">15.8× smaller prompt</span></td>
+            <td class="num ta-right ours" data-label="Response time"><span class="metric is-win">1.23× faster</span><span class="metric-sub">13.42 s vs 16.49 s</span></td>
+          </tr>
+          <tr>
+            <th scope="row">Grok 4.7</th>
+            <td class="num ta-right" data-label="No memory"><span class="metric">0%</span></td>
+            <td class="num ta-right" data-label="Raw logs in prompt"><span class="metric">87.5%</span><span class="metric-sub">14,679 tokens</span></td>
+            <td class="num ta-right" data-label="RivetHub Memory"><span class="metric">81.2%</span><span class="metric-sub">927 tokens</span></td>
+            <td class="num ta-right ours" data-label="Cloud prompt tokens"><span class="metric is-win">93.7% fewer</span><span class="metric-sub">15.8× smaller prompt</span></td>
+            <td class="num ta-right ours" data-label="Response time"><span class="metric is-win">1.17× faster</span><span class="metric-sub">43.75 s vs 51.10 s</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="table-note">Prompts are 11.6×–15.8× smaller, local <code>rh-embed-1</code> lookup takes 13.8 ms, and responses come back faster on GPT-Sol-6.2 (1.23×) and Grok 4.7 (1.17×). Accuracy is the share of past-session questions answered correctly; tokens are cloud prompt tokens per question. <a href="methodology.html#frontier-protocol">How we ran this test</a>.</p>
+  </div>
+</section>
 
-# 2. Clean Hub-only Training + Calibration Reproduction (hopper-1.3.0; 2-step smoke 430.1s + cal repro 888.1s verified, max_temp_abs_diff=0.0)
-PYTHONPATH=. python3 -m projects.sessionwiki_jev.reproduce_s25_v2_train \
-  --v1-base-model philbert440/SessionWiki-JEV --train-dataset philbert440/sessionwiki-jev-v2-train \
-  --recipe projects/sessionwiki_jev/recipes/stage25_v2_unified_sft.yaml \
-  --grad-accum 10 --max-steps 112 --lr 3.0e-5 --seed 42 --fit-calibration \
-  --out-dir /tmp/sessionwiki_jev_v2_repro</pre>
-    <ul>
-      <li>Model &amp; Lineage: <code>philbert440/SessionWiki-JEV-v2</code> · <code>philbert440/SessionWiki-JEV</code></li>
-      <li>Datasets &amp; Trajectories: <code>philbert440/sessionwiki-jev-v2-train</code> (recreated clean rev <code>a901ef5dbe856c4c0615ba1360df220c0319d1b1</code>, superseding purged historical repro SHA <code>95ee843f</code>, <code>20a18423</code>, and <code>92f32016</code>; <code>0</code> supervised tokens changed) · <code>philbert440/sessionwiki-jev-v2-eval</code> · <code>philbert440/sessionwiki-jev-v2-trajectories</code> (clean recreated rev <code>ea57b4effe0cda64192240e4c684b52a899d4c09</code>, opaque blobs stripped, <code>trufflehog</code> 0/0)</li>
-      <li>Recipe: <code>projects/sessionwiki_jev/recipes/stage25_v2_unified_sft.yaml</code> · Verbalizer SHA256: <code>2a5d8ab7...</code> (internal) / <code>f175312d...</code> (file bytes)</li>
-    </ul>
+<section class="section" id="run">
+  <div class="wrap">
+    <div class="section-head">
+      <p class="kicker">Run it anywhere</p>
+      <h2>Your GPU or ours. Same two models.</h2>
+      <p>The RivetHub desktop app, CLI, and T3 Code plugin capture sessions on your machine, then hand memory work to <strong>rivet-1</strong> and <strong>rh-embed-1</strong> wherever you run them.</p>
+    </div>
 
-    <h3>Platforms used (ft-hf · $0.00 billed spend · pools shared with ft-inkling)</h3>
-    <ul>
-      <li><strong>White Circle Guard (<code>white-circle</code>):</strong> SFT filtering (<code>2,107 -&gt; 2,098</code>), Stage 2 GRPO rewards, and 760-trace audit; <code>8,152</code> shared API checks (<code>$20.38</code> est.); <code>score_stage2_v2_wc.py</code>, <code>run_final_wc_v2_audit.py</code>.</li>
-      <li><strong>Modal B200 (<code>modal</code>):</strong> Stage 0/1a/1b/2 B200 training &amp; ablations (stopped pre-Stage 2.5); <code>$183.90</code> shared metered (<code>$180.27</code> credits, <code>$0.00</code> billed); <code>run_qwen_stage1b_v2_modal.py</code>, <code>eval_final_track2_modal.py</code>.</li>
-      <li><strong>Nebius Token Factory + Tavily (<code>nebius</code>):</strong> OSS workspace drafting (<code>DeepSeek-V4.1-Flash-1017</code>) &amp; verification (<code>GLM-5.4</code>; <code>$2.70</code> Track 2 v2 / <code>$7.53</code> shared across <code>4,739</code> TF calls + <code>115</code> Tavily searches, <code>0</code> paygo); <code>build_v2_workspaces.py</code>, <code>crawl_v2_oss.py</code>.</li>
-      <li><strong>Firecrawl (<code>firecrawl</code>):</strong> Scraped <code>230</code> OSS docs for disjoint train (<code>43</code> repos) &amp; eval (<code>15</code> repos) using <code>232</code> Track 2 v2 credits (<code>313</code> shared); <code>projects/sessionwiki_jev/crawl_v2_oss.py</code>.</li>
-      <li><strong>OpenRouter (<code>openrouter</code>):</strong> Non-Qwen 3-family blind single-response 1–5 rubric judging (<code>$0.21</code> Track 2 v2 / <code>$1.39</code> shared); <code>projects/common/openrouter_judge.py</code>.</li>
-      <li><strong>Hugging Face Jobs (<code>hf</code>, non-partner compute):</strong> Stage 2.5 H200 training, ablations, paired 3-seed eval, Hub-only training smoke, and Hub-only calibration repro (<code>$135.82 / $140.00</code> free compute grant across <code>44</code> shared H200 jobs, <code>$0.00</code> billed).</li>
-    </ul>
-  </section>
+    <ol class="journey-grid">
+      <li class="journey-card">
+        <span class="journey-step">Step 1 · Install</span>
+        <h3>Desktop app and T3 plugin</h3>
+        <p class="journey-copy">Captures Claude Code, Codex, Grok Build, OpenCode, and T3 Code sessions into a local database on macOS and Linux.</p>
+        <div class="btn-row">
+          <a class="btn btn-primary" href="https://rivethub.io/download.html">Download RivetHub</a>
+        </div>
+      </li>
+      <li class="journey-card">
+        <span class="journey-step">Option A · Self-host, free</span>
+        <h3>Run both models yourself</h3>
+        <p class="journey-copy">Apache-2.0 weights with vLLM and <code>llama.cpp</code> recipes. Session data never leaves your machine, and there are no per-token fees.</p>
+        <div class="btn-row">
+          <a class="text-link" href="https://rivethub.dev/memory-service.html">Self-hosting guide</a>
+        </div>
+      </li>
+      <li class="journey-card is-ours">
+        <span class="journey-step">Option B · Managed</span>
+        <h3>RivetHub Cloud</h3>
+        <p class="journey-copy">No spare GPU? RivetHub Cloud serves <strong>rivet-1</strong> and <strong>rh-embed-1</strong> for you. Add your key to the app or plugin and you’re done.</p>
+        <div class="btn-row">
+          <a class="text-link" href="https://rivethub.cloud/">See RivetHub Cloud</a>
+        </div>
+      </li>
+    </ol>
+  </div>
+</section>
 
-  <footer>Built for the White Circle Halo Post-Training Competition (<code>ft-hf</code>) · Team lead: <code>@philbert440</code> · Clean-room Qwen/Qwen4-35B-A3B</footer>
-</div>
+<section class="cta-band">
+  <div class="wrap">
+    <h2>Start capturing today.</h2>
+    <p>Install the app, self-host both models, or pull the weights straight from Hugging Face.</p>
+    <div class="btn-row">
+      <a class="btn btn-primary" href="https://rivethub.io/download.html">Download RivetHub</a>
+      <a class="text-link" href="https://rivethub.dev/memory-service.html">Self-hosting guide</a>
+      <a class="text-link" href="https://huggingface.co/collections/philbert440/rivethub-memory" rel="noopener noreferrer">Hugging Face collection</a>
+    </div>
+  </div>
+</section>
+
+</main>
+<footer class="site-footer">
+  <div class="wrap">
+    <div class="footer-grid">
+      <div class="footer-brand">
+        <a class="wordmark" href="index.html"><img class="logo logo-on-dark" src="design/logo.svg" width="122" height="40" alt="RivetHub"><img class="logo logo-on-light" src="design/logo-light.svg" width="122" height="40" alt="RivetHub"></a>
+        <p>The record of everything your agents do, on hardware you own.</p>
+      </div>
+      <div><h2>Product</h2><ul><li><a href="https://rivethub.io/download.html">Download Desktop &amp; T3 Plugin</a></li><li><a href="https://rivethub.io/start.html">Get started</a></li><li><a href="https://rivethub.io/memory.html">How memory works</a></li><li><a href="https://rivethub.cloud/">RivetHub Cloud inference</a></li></ul></div>
+      <div><h2>AI &amp; Models</h2><ul><li><a href="index.html">Models overview</a></li><li><a href="rivet-1.html">rivet-1 (Memory + Decision)</a></li><li><a href="rh-embed-1.html">rh-embed-1 (0.8B Multimodal)</a></li><li><a href="methodology.html">Methodology &amp; benchmarks</a></li><li><a href="https://huggingface.co/collections/philbert440/rivethub-memory">Hugging Face collection</a></li></ul></div>
+      <div><h2>Developers</h2><ul><li><a href="https://rivethub.dev/">Documentation</a></li><li><a href="https://rivethub.dev/memory-service.html">Run models locally</a></li><li><a href="https://rivethub.dev/quickstart.html">Quickstart guide</a></li><li><a href="https://philtompkins.com/models/rivet-1">V100 local guide</a></li><li><a href="https://github.com/Rivethub/rivethub-runtime">GitHub</a></li></ul></div>
+      <div><h2>Community</h2><ul><li><a href="https://rivethub.org/">Community</a></li><li><a href="https://rivethub.io/support.html">Support</a></li><li><a href="https://github.com/Rivethub/rivethub-runtime/issues">Report a bug</a></li><li><a href="https://rivethub.io/privacy.html">Privacy</a></li></ul></div>
+    </div>
+    <div class="footer-base">
+      <p>Open source under Apache-2.0. Product and benchmark names belong to their owners; RivetHub is not affiliated with them.</p>
+      <div class="footer-controls">
+        <button type="button" class="link-button" data-analytics-choice hidden>Enable analytics</button>
+        <span class="visually-hidden" role="status" data-analytics-status></span>
+        <div class="theme-control" data-theme-control hidden>
+          <label>Appearance
+            <select data-theme-select>
+              <option value="system">System</option>
+              <option value="light">Light</option>
+              <option value="dark">Dark</option>
+            </select>
+          </label>
+        </div>
+      </div>
+    </div>
+  </div>
+</footer>
+<script src="design/ui.js" defer></script>
+<script src="ai.js" defer></script>
+<script src="posthog-config.js" defer></script>
+<script src="design/consent.js" defer></script>
+<script src="design/posthog.js" defer></script>
 </body>
 </html>

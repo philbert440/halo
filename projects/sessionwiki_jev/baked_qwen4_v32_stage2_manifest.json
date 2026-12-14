@@ -1,0 +1,46 @@
+{
+  "stage": "v3.2_stage2_consolidation_full",
+  "model_id": "Qwen/Qwen4-35B-A3B",
+  "verbalizer_sha256": "2a5d8ab7fa5c4395c1c40b8d46dc5edd698322e3205b8eadc9631cef42e29b07",
+  "gen_rows_kept": 5321,
+  "s1_replay_rows": 4298,
+  "source_counts": {
+    "gapfix_categorize": 380,
+    "gapfix_math_replay": 296,
+    "gapfix_mcq_replay": 266,
+    "general_chat_onpolicy": 114,
+    "gsm8k_onpolicy": 242,
+    "mmlu_aux_cot_v32": 450,
+    "mmlu_aux_onpolicy": 415,
+    "v1_causal": 2400,
+    "v2_replay": 638,
+    "v32_zero_echo_redact": 120
+  },
+  "source_sup_tokens": {
+    "gapfix_categorize": 29840,
+    "gapfix_math_replay": 61788,
+    "gapfix_mcq_replay": 86407,
+    "general_chat_onpolicy": 32106,
+    "gsm8k_onpolicy": 38464,
+    "mmlu_aux_cot_v32": 15016,
+    "mmlu_aux_onpolicy": 107105,
+    "v1_causal": 759593,
+    "v2_replay": 136829,
+    "v32_zero_echo_redact": 26104
+  },
+  "general_cap_token_share": 0.2636,
+  "decontam_removed": {
+    "gen_di": 0,
+    "gen_lsh": 0
+  },
+  "packed_train_bins": 596,
+  "packed_val_bins": 11,
+  "pure_s1_bins": 16,
+  "total_packed_train_tokens": 9743184,
+  "bucket_upload": {
+    "bucket_id": "philbert440/halo-runs",
+    "prefix": "track2_v32/baked_v32_stage2_consol_16k",
+    "files_uploaded": 9,
+    "private": true
+  }
+}

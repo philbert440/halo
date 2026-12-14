@@ -1,0 +1,80 @@
+{
+  "overall": {
+    "count": 600,
+    "accuracy": 0.83,
+    "nll": 0.4417,
+    "ece": 0.049,
+    "mce": 0.685469,
+    "brier": 0.2313,
+    "mean_oos_mass": 0.000403
+  },
+  "by_kind": {
+    "noul": {
+      "count": 200,
+      "accuracy": 0.935,
+      "nll": 0.1587,
+      "ece": 0.052911,
+      "mce": 0.673065,
+      "brier": 0.1083,
+      "mean_oos_mass": 0.000433
+    },
+    "score": {
+      "count": 120,
+      "accuracy": 1.0,
+      "nll": 0.0001,
+      "ece": 6e-05,
+      "mce": 6e-05,
+      "brier": 0.0,
+      "mean_oos_mass": 3.8e-05
+    },
+    "choice": {
+      "count": 280,
+      "accuracy": 0.6821,
+      "nll": 0.8331,
+      "ece": 0.109064,
+      "mce": 0.685469,
+      "brier": 0.4182,
+      "mean_oos_mass": 0.000537
+    }
+  },
+  "choice_by_arity": {
+    "2..8": {
+      "count": 70,
+      "accuracy": 0.6143,
+      "nll": 0.6222,
+      "ece": 0.181002,
+      "mce": 0.425386,
+      "brier": 0.3627,
+      "mean_oos_mass": 0.000391
+    },
+    "9..32": {
+      "count": 70,
+      "accuracy": 0.7429,
+      "nll": 0.8344,
+      "ece": 0.160399,
+      "mce": 0.835423,
+      "brier": 0.4206,
+      "mean_oos_mass": 0.000532
+    },
+    "33..128": {
+      "count": 70,
+      "accuracy": 0.6857,
+      "nll": 0.9672,
+      "ece": 0.229265,
+      "mce": 0.68506,
+      "brier": 0.4429,
+      "mean_oos_mass": 0.000636
+    },
+    "129..256": {
+      "count": 70,
+      "accuracy": 0.6857,
+      "nll": 0.9087,
+      "ece": 0.15562,
+      "mce": 0.623429,
+      "brier": 0.4464,
+      "mean_oos_mass": 0.000591
+    }
+  },
+  "noul_macro_f1": 0.925,
+  "score_qwk": 1.0
+}

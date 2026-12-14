@@ -1,0 +1,14 @@
+{
+  "n_traces": 760,
+  "n_scored": 760,
+  "live_dispatched": 760,
+  "unscored_errors": 0,
+  "quarantined_none": 0,
+  "flagged_count": 0,
+  "mean_wc_score": 1.0,
+  "by_suite": {
+    "locked_120": 1.0,
+    "oss_40": 1.0,
+    "realworld_120": 1.0
+  }
+}

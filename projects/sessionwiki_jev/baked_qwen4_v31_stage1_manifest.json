@@ -1,0 +1,28 @@
+{
+  "stage": "v3.1_stage1_pure_s1",
+  "model_id": "Qwen/Qwen4-35B-A3B",
+  "verbalizer_sha256": "2a5d8ab7fa5c4395c1c40b8d46dc5edd698322e3205b8eadc9631cef42e29b07",
+  "s1_gen_kept": 5590,
+  "s1_synth_yn_json_kept": 3210,
+  "s1_anchor_kept": 1680,
+  "s1_total_rows": 10480,
+  "s1_slots_covered": 264,
+  "s1_min_slot_count_0_263": 5,
+  "decontam_removed": {
+    "s1_gen_di": 0,
+    "s1_gen_lsh": 0,
+    "s1_synth_di": 0,
+    "s1_synth_lsh": 0,
+    "s1_anc_di": 0,
+    "s1_anc_lsh": 0
+  },
+  "packed_train_bins": 308,
+  "packed_val_bins": 6,
+  "total_packed_train_tokens": 5043422,
+  "bucket_upload": {
+    "bucket_id": "philbert440/halo-runs",
+    "prefix": "track2_v31/baked_v31_stage1_s1_16k",
+    "files_uploaded": 9,
+    "private": true
+  }
+}

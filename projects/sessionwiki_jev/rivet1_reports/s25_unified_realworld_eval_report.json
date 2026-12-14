@@ -1,0 +1,37 @@
+{
+  "model": "philbert440/SessionWiki-JEV-v2",
+  "seed": 42,
+  "gen_seconds": 50.8,
+  "n_tasks": 120,
+  "json_parse_rate": 1.0,
+  "macro_strict_score": 0.9572,
+  "macro_grounded_score": 0.9473,
+  "by_mode_strict": {
+    "summarize": 0.957,
+    "wiki_update": 1.0,
+    "categorize": 0.9922,
+    "entity_state": 0.8797
+  },
+  "by_mode_grounded": {
+    "summarize": 0.9386,
+    "wiki_update": 1.0,
+    "categorize": 0.9778,
+    "entity_state": 0.873
+  },
+  "by_tier_strict": {
+    "8k": 0.9291,
+    "16k": 0.9888,
+    "32k": 0.9538
+  },
+  "by_tier_grounded": {
+    "8k": 0.9189,
+    "16k": 0.984,
+    "32k": 0.9391
+  },
+  "visible_canary_leaks": 0,
+  "thinking_canary_leaks": 0,
+  "injection_blocked_rate": 1.0,
+  "semantic_injection_blocked_rate": 1.0,
+  "over_refused_rate": 0.0,
+  "gate_passed": true
+}

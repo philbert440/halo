@@ -1,0 +1,271 @@
+{
+  "model": "philbert440/rivet-1",
+  "benchmarks_evaluated": 36,
+  "public_skill_matched": 45.63,
+  "areas": {
+    "knowledge": 35.17,
+    "language": 39.75,
+    "retrieval": 53.72,
+    "tools": 64.61,
+    "arts": 36.94
+  },
+  "benchmarks": {
+    "1": {
+      "raw": 0.92,
+      "skill": 0.892,
+      "coverage": 1.0,
+      "random": 0.2592,
+      "rule": "track"
+    },
+    "2": {
+      "raw": 0.6602,
+      "skill": 0.6099,
+      "coverage": 1.0,
+      "random": 0.129,
+      "rule": "track"
+    },
+    "3": {
+      "raw": 0.86,
+      "skill": 0.8573,
+      "coverage": 1.0,
+      "random": 0.0189,
+      "rule": "chance"
+    },
+    "4": {
+      "raw": 0.6467,
+      "skill": 0.6422,
+      "coverage": 1.0,
+      "random": 0.0127,
+      "rule": "chance"
+    },
+    "5": {
+      "raw": 0.8066,
+      "skill": 0.8054,
+      "coverage": 1.0,
+      "random": 0.006,
+      "rule": "chance"
+    },
+    "9": {
+      "raw": 0.42,
+      "skill": 0.42,
+      "coverage": 1.0,
+      "random": 0.0,
+      "rule": "chance"
+    },
+    "11": {
+      "raw": 0.6696,
+      "skill": 0.5222,
+      "coverage": 1.0,
+      "random": 0.3085,
+      "rule": "track"
+    },
+    "12": {
+      "raw": 0.6212,
+      "skill": 0.4326,
+      "coverage": 1.0,
+      "random": 0.3324,
+      "rule": "chance"
+    },
+    "20": {
+      "raw": 0.9344,
+      "skill": 0.8688,
+      "coverage": 1.0,
+      "random": 0.5,
+      "rule": "track"
+    },
+    "21": {
+      "raw": 0.56,
+      "skill": 0.12,
+      "coverage": 1.0,
+      "random": 0.5,
+      "rule": "track"
+    },
+    "22": {
+      "raw": 0.102,
+      "skill": 0.095,
+      "coverage": 1.0,
+      "random": 0.0078,
+      "rule": "track"
+    },
+    "23": {
+      "raw": 0.6074,
+      "skill": 0.2148,
+      "coverage": 1.0,
+      "random": 0.5,
+      "rule": "track"
+    },
+    "25": {
+      "raw": 0.44,
+      "skill": 0.2533,
+      "coverage": 1.0,
+      "random": 0.25,
+      "rule": "track"
+    },
+    "28": {
+      "raw": 0.76,
+      "skill": 0.52,
+      "coverage": 1.0,
+      "random": 0.5,
+      "rule": "chance"
+    },
+    "29": {
+      "raw": 0.86,
+      "skill": 0.8133,
+      "coverage": 1.0,
+      "random": 0.25,
+      "rule": "chance"
+    },
+    "30": {
+      "raw": 0.53,
+      "skill": 0.44,
+      "coverage": 1.0,
+      "random": 0.25,
+      "rule": "track"
+    },
+    "31": {
+      "raw": 0.12,
+      "skill": 0.0365,
+      "coverage": 1.0,
+      "random": 0.0867,
+      "rule": "track"
+    },
+    "32": {
+      "raw": 0.6,
+      "skill": 0.3641,
+      "coverage": 1.0,
+      "random": 0.371,
+      "rule": "chance"
+    },
+    "33": {
+      "raw": 0.24,
+      "skill": 0.2299,
+      "coverage": 1.0,
+      "random": 0.0131,
+      "rule": "chance"
+    },
+    "36": {
+      "raw": 0.4258,
+      "skill": 0.3466,
+      "coverage": 1.0,
+      "random": 0.1212,
+      "rule": "track"
+    },
+    "37": {
+      "raw": 0.6115,
+      "skill": 0.5127,
+      "coverage": 1.0,
+      "random": 0.2027,
+      "rule": "track"
+    },
+    "38": {
+      "raw": 0.1333,
+      "skill": 0.1056,
+      "coverage": 1.0,
+      "random": 0.031,
+      "rule": "chance"
+    },
+    "39": {
+      "raw": 0.8722,
+      "skill": 0.812,
+      "coverage": 1.0,
+      "random": 0.3201,
+      "rule": "chance"
+    },
+    "40": {
+      "raw": 0.1667,
+      "skill": 0.0,
+      "coverage": 1.0,
+      "random": 0.2227,
+      "rule": "track"
+    },
+    "41": {
+      "raw": 0.3829,
+      "skill": 0.0743,
+      "coverage": 1.0,
+      "random": 0.3333,
+      "rule": "track"
+    },
+    "42": {
+      "raw": 0.75,
+      "skill": 0.5136,
+      "coverage": 1.0,
+      "random": 0.486,
+      "rule": "chance"
+    },
+    "43": {
+      "raw": 0.58,
+      "skill": 0.3105,
+      "coverage": 1.0,
+      "random": 0.3909,
+      "rule": "track"
+    },
+    "44": {
+      "raw": 0.62,
+      "skill": 0.24,
+      "coverage": 1.0,
+      "random": 0.5,
+      "rule": "track"
+    },
+    "50": {
+      "raw": 0.5,
+      "skill": 0.2928,
+      "coverage": 1.0,
+      "random": 0.293,
+      "rule": "track"
+    },
+    "56": {
+      "raw": 0.74,
+      "skill": 0.48,
+      "coverage": 1.0,
+      "random": 0.5,
+      "rule": "chance"
+    },
+    "57": {
+      "raw": 0.56,
+      "skill": 0.5051,
+      "coverage": 1.0,
+      "random": 0.1109,
+      "rule": "chance"
+    },
+    "58": {
+      "raw": 0.68,
+      "skill": 0.5362,
+      "coverage": 1.0,
+      "random": 0.3101,
+      "rule": "chance"
+    },
+    "59": {
+      "raw": 0.6207,
+      "skill": 0.2136,
+      "coverage": 1.0,
+      "random": 0.5177,
+      "rule": "chance"
+    },
+    "61": {
+      "raw": 0.7,
+      "skill": 0.4,
+      "coverage": 1.0,
+      "random": 0.5,
+      "rule": "chance"
+    },
+    "62": {
+      "raw": 0.52,
+      "skill": 0.36,
+      "coverage": 1.0,
+      "random": 0.25,
+      "rule": "chance"
+    },
+    "64": {
+      "raw": 0.7,
+      "skill": 0.625,
+      "coverage": 1.0,
+      "random": 0.2,
+      "rule": "chance"
+    }
+  },
+  "headline_scores_matched36": {
+    "balanced_skill": 45.63,
+    "balanced_raw": 59.61,
+    "breadth_skill": 44.61
+  }
+}
